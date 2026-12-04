@@ -3,6 +3,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { InventoryStore, AppError } = require('./lib/store');
+const {
+  FirestoreInventoryStore,
+  initFirestoreFromEnv,
+} = require('./lib/firestore-store');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -62,11 +66,31 @@ function getLanIps() {
   return ips;
 }
 
-function createServer(options = {}) {
+function createStore(options = {}) {
+  if (options.store) {
+    return options.store;
+  }
+
+  const rawServiceAccount =
+    options.firebaseServiceAccount !== undefined
+      ? options.firebaseServiceAccount
+      : !options.dataFile
+      ? process.env.FIREBASE_SERVICE_ACCOUNT
+      : '';
+
+  if (rawServiceAccount && String(rawServiceAccount).trim()) {
+    const { db, projectId } = initFirestoreFromEnv(rawServiceAccount);
+    return new FirestoreInventoryStore(db, { projectId });
+  }
+
   const dataFile =
     options.dataFile || path.join(__dirname, 'data', 'inventory.json');
+  return new InventoryStore(dataFile);
+}
+
+function createServer(options = {}) {
   const publicDir = options.publicDir || path.join(__dirname, 'public');
-  const store = new InventoryStore(dataFile);
+  const store = createStore(options);
   const sseClients = new Set();
   let revision = Date.now();
 
@@ -122,7 +146,12 @@ function createServer(options = {}) {
 
       // API Routes
       if (pathname === '/api/health' && method === 'GET') {
-        return sendJson(res, 200, { ok: true, dataFile, rev: revision });
+        return sendJson(res, 200, {
+          ok: true,
+          storage: store.storageType || 'local',
+          projectId: store.projectId || null,
+          rev: revision,
+        });
       }
 
       if (pathname === '/api/network' && method === 'GET') {
@@ -137,12 +166,13 @@ function createServer(options = {}) {
       }
 
       if (pathname === '/api/state' && method === 'GET') {
-        return sendJson(res, 200, { ...store.getState(), rev: revision });
+        const state = await store.getState();
+        return sendJson(res, 200, { ...state, rev: revision });
       }
 
       if (pathname === '/api/items' && method === 'POST') {
         const body = await readJsonBody(req);
-        const result = store.addItem(body);
+        const result = await store.addItem(body);
         broadcastSync(clientId);
         return sendJson(res, 201, result);
       }
@@ -152,12 +182,12 @@ function createServer(options = {}) {
         const itemId = decodeURIComponent(itemMatch[1]);
         if (method === 'PUT') {
           const body = await readJsonBody(req);
-          const item = store.updateItem(itemId, body);
+          const item = await store.updateItem(itemId, body);
           broadcastSync(clientId);
           return sendJson(res, 200, { item });
         }
         if (method === 'DELETE') {
-          const result = store.deleteItem(itemId);
+          const result = await store.deleteItem(itemId);
           broadcastSync(clientId);
           return sendJson(res, 200, result);
         }
@@ -165,7 +195,7 @@ function createServer(options = {}) {
 
       if (pathname === '/api/transactions' && method === 'POST') {
         const body = await readJsonBody(req);
-        const result = store.recordTransaction(body);
+        const result = await store.recordTransaction(body);
         broadcastSync(clientId);
         return sendJson(res, 201, result);
       }
@@ -173,26 +203,26 @@ function createServer(options = {}) {
       const txnMatch = pathname.match(/^\/api\/transactions\/([^/]+)$/);
       if (txnMatch && method === 'DELETE') {
         const txnId = decodeURIComponent(txnMatch[1]);
-        const result = store.deleteTransaction(txnId);
+        const result = await store.deleteTransaction(txnId);
         broadcastSync(clientId);
         return sendJson(res, 200, result);
       }
 
       if (pathname === '/api/seed' && method === 'POST') {
-        const state = store.seedDemoData();
+        const state = await store.seedDemoData();
         broadcastSync(clientId);
         return sendJson(res, 200, state);
       }
 
       if (pathname === '/api/import' && method === 'POST') {
         const body = await readJsonBody(req);
-        const state = store.importState(body);
+        const state = await store.importState(body);
         broadcastSync(clientId);
         return sendJson(res, 200, state);
       }
 
       if (pathname === '/api/reset' && method === 'POST') {
-        const state = store.resetAll();
+        const state = await store.resetAll();
         broadcastSync(clientId);
         return sendJson(res, 200, state);
       }
@@ -253,8 +283,12 @@ if (require.main === module) {
     for (const ip of ips) {
       console.log(`  Phone Wi-Fi: http://${ip}:${PORT}`);
     }
-    console.log(`Data save hoga: ${path.join(__dirname, 'data', 'inventory.json')}`);
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+      console.log(`Storage: Firebase Firestore (FIREBASE_SERVICE_ACCOUNT active)`);
+    } else {
+      console.log(`Storage: Local JSON (${path.join(__dirname, 'data', 'inventory.json')})`);
+    }
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, createStore };

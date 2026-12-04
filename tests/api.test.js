@@ -4,6 +4,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../server');
+const {
+  FirestoreInventoryStore,
+  parseServiceAccount,
+  initFirestoreFromEnv,
+} = require('../lib/firestore-store');
 
 async function startTestServer() {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'godown-inv-test-'));
@@ -181,5 +186,191 @@ test('real-time SSE sync broadcasts updates to connected phones and exposes /api
     ac.abort();
   } finally {
     await ctx.close();
+  }
+});
+
+function createFakeFirestore() {
+  const collections = new Map();
+  const getColMap = (name) => {
+    if (!collections.has(name)) collections.set(name, new Map());
+    return collections.get(name);
+  };
+
+  const makeDocRef = (colName, id) => ({
+    colName,
+    id,
+    async get() {
+      const data = getColMap(colName).get(id);
+      return { exists: data !== undefined, data: () => (data ? { ...data } : undefined), ref: this };
+    },
+  });
+
+  const makeCollection = (colName) => ({
+    doc(id) {
+      return makeDocRef(colName, id);
+    },
+    async get() {
+      const docs = [];
+      for (const [id, data] of getColMap(colName).entries()) {
+        docs.push({ id, data: () => ({ ...data }), ref: makeDocRef(colName, id) });
+      }
+      return { docs };
+    },
+    where(field, op, val) {
+      assert.equal(op, '==');
+      return {
+        async get() {
+          const docs = [];
+          for (const [id, data] of getColMap(colName).entries()) {
+            if (data[field] === val) {
+              docs.push({ id, data: () => ({ ...data }), ref: makeDocRef(colName, id) });
+            }
+          }
+          return { docs };
+        },
+      };
+    },
+  });
+
+  return {
+    collection(name) {
+      return makeCollection(name);
+    },
+    batch() {
+      const ops = [];
+      return {
+        set(ref, data) {
+          ops.push(() => getColMap(ref.colName).set(ref.id, { ...data }));
+        },
+        update(ref, partial) {
+          ops.push(() => {
+            const cur = getColMap(ref.colName).get(ref.id) || {};
+            getColMap(ref.colName).set(ref.id, { ...cur, ...partial });
+          });
+        },
+        delete(ref) {
+          ops.push(() => getColMap(ref.colName).delete(ref.id));
+        },
+        async commit() {
+          for (const fn of ops) fn();
+        },
+      };
+    },
+    async runTransaction(fn) {
+      const pending = [];
+      const tx = {
+        get: (ref) => ref.get(),
+        set: (ref, data) => pending.push(() => getColMap(ref.colName).set(ref.id, { ...data })),
+        delete: (ref) => pending.push(() => getColMap(ref.colName).delete(ref.id)),
+      };
+      const result = await fn(tx);
+      for (const apply of pending) apply();
+      return result;
+    },
+  };
+}
+
+test('parseServiceAccount & initFirestoreFromEnv validate credentials cleanly', () => {
+  assert.throws(() => parseServiceAccount(''), /empty/i);
+  assert.throws(() => parseServiceAccount('not-json'), /valid JSON/i);
+  assert.throws(() => parseServiceAccount('{}'), /missing required fields/i);
+
+  const raw = JSON.stringify({
+    project_id: 'godown-test-proj',
+    client_email: 'bot@godown-test-proj.iam.gserviceaccount.com',
+    private_key: '-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n',
+  });
+  const parsed = parseServiceAccount(raw);
+  assert.equal(parsed.project_id, 'godown-test-proj');
+  assert.ok(parsed.private_key.includes('\nABC\n'));
+
+  let certArg = null;
+  const fakeDb = { mocked: true };
+  const fakeAdmin = {
+    apps: [],
+    credential: {
+      cert(sa) {
+        certArg = sa;
+        return { cert: sa };
+      },
+    },
+    initializeApp(cfg) {
+      const app = { cfg };
+      this.apps.push(app);
+      return app;
+    },
+    firestore() {
+      return fakeDb;
+    },
+  };
+
+  const init = initFirestoreFromEnv(raw, fakeAdmin);
+  assert.equal(init.projectId, 'godown-test-proj');
+  assert.equal(init.db, fakeDb);
+  assert.equal(certArg.client_email, 'bot@godown-test-proj.iam.gserviceaccount.com');
+});
+
+test('FirestoreInventoryStore works end-to-end over HTTP API', async () => {
+  const fakeDb = createFakeFirestore();
+  const store = new FirestoreInventoryStore(fakeDb, { projectId: 'godown-test-proj' });
+  const server = createServer({ store });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const health = await reqJson(baseUrl, '/api/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.body.storage, 'firestore');
+    assert.equal(health.body.projectId, 'godown-test-proj');
+
+    const created = await reqJson(baseUrl, '/api/items', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'Basmati Rice', unit: 'Bag', openingStock: 10 }),
+    });
+    assert.equal(created.status, 201);
+    const itemId = created.body.item.id;
+
+    const inRes = await reqJson(baseUrl, '/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ itemId, type: 'IN', qty: 5 }),
+    });
+    assert.equal(inRes.status, 201);
+    assert.equal(inRes.body.item.stock, 15);
+
+    const outRes = await reqJson(baseUrl, '/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ itemId, type: 'OUT', qty: 4 }),
+    });
+    assert.equal(outRes.status, 201);
+    assert.equal(outRes.body.item.stock, 11);
+
+    const oversell = await reqJson(baseUrl, '/api/transactions', {
+      method: 'POST',
+      body: JSON.stringify({ itemId, type: 'OUT', qty: 99 }),
+    });
+    assert.equal(oversell.status, 400);
+
+    const upd = await reqJson(baseUrl, `/api/items/${encodeURIComponent(itemId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name: 'Basmati Rice 25kg' }),
+    });
+    assert.equal(upd.status, 200);
+    assert.equal(upd.body.item.name, 'Basmati Rice 25kg');
+
+    const undo = await reqJson(
+      baseUrl,
+      `/api/transactions/${encodeURIComponent(outRes.body.transaction.id)}`,
+      { method: 'DELETE' }
+    );
+    assert.equal(undo.status, 200);
+    assert.equal(undo.body.item.stock, 15);
+
+    const stateRes = await reqJson(baseUrl, '/api/state');
+    assert.equal(stateRes.status, 200);
+    assert.equal(stateRes.body.items[0].name, 'Basmati Rice 25kg');
+    assert.equal(stateRes.body.transactions[0].itemName, 'Basmati Rice 25kg');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
   }
 });
