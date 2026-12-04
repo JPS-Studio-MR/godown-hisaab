@@ -27,7 +27,7 @@
 }
 
 html {
-  background: #0f172a;
+  background-color: #0f172a;
   overflow-x: hidden;
   width: 100%;
   max-width: 100vw;
@@ -36,7 +36,7 @@ html {
 body {
   margin: 0;
   font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
-  background: var(--bg);
+  background-color: #0f172a;
   color: var(--text);
   line-height: 1.45;
   overflow-x: hidden;
@@ -46,6 +46,8 @@ body {
 }
 
 .app-shell {
+  background-color: var(--bg);
+  min-height: 100vh;
   width: 100%;
   max-width: 100vw;
   overflow-x: hidden;
@@ -57,7 +59,7 @@ body {
 
 /* --- Minimal 1-Line Top Header --- */
 .topbar {
-  background: #0f172a;
+  background-color: #0f172a;
   color: #f8fafc;
   position: sticky;
   top: 0;
