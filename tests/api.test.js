@@ -286,28 +286,43 @@ test('parseServiceAccount & initFirestoreFromEnv validate credentials cleanly', 
 
   let certArg = null;
   const fakeDb = { mocked: true };
-  const fakeAdmin = {
-    apps: [],
-    credential: {
-      cert(sa) {
-        certArg = sa;
-        return { cert: sa };
-      },
+  const apps = [];
+  const fakeModularAdmin = {
+    getApps: () => apps,
+    getApp: () => apps[0],
+    cert: (sa) => {
+      certArg = sa;
+      return { cert: sa };
     },
-    initializeApp(cfg) {
+    initializeApp: (cfg) => {
       const app = { cfg };
-      this.apps.push(app);
+      apps.push(app);
       return app;
     },
-    firestore() {
+    getFirestore: (app) => {
+      assert.equal(app, apps[0]);
       return fakeDb;
     },
   };
 
-  const init = initFirestoreFromEnv(raw, fakeAdmin);
+  const init = initFirestoreFromEnv(raw, fakeModularAdmin);
   assert.equal(init.projectId, 'godown-test-proj');
   assert.equal(init.db, fakeDb);
   assert.equal(certArg.client_email, 'bot@godown-test-proj.iam.gserviceaccount.com');
+
+  // Verify second call reuses existing app via getApp()
+  const init2 = initFirestoreFromEnv(raw, fakeModularAdmin);
+  assert.equal(init2.db, fakeDb);
+  assert.equal(apps.length, 1);
+
+  // Verify real installed firebase-admin modular exports exist
+  const realApp = require('firebase-admin/app');
+  const realFs = require('firebase-admin/firestore');
+  assert.equal(typeof realApp.initializeApp, 'function');
+  assert.equal(typeof realApp.getApps, 'function');
+  assert.equal(typeof realApp.getApp, 'function');
+  assert.equal(typeof realApp.cert, 'function');
+  assert.equal(typeof realFs.getFirestore, 'function');
 });
 
 test('FirestoreInventoryStore works end-to-end over HTTP API', async () => {
