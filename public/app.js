@@ -26,32 +26,48 @@
 
   const I18N = {
     hinglish: {
-      subtitle: 'Maal Aaya, Maal Bika aur Live Godown Stock — ek jagah',
+      navHome: 'Home',
+      navStock: 'Stock',
+      navLedger: 'Hisaab',
+      navReport: 'Reports',
       btnStockIn: 'Maal Aaya',
       btnStockOut: 'Maal Bika',
       btnNewItem: 'Naya Item',
-      kpiTotalStock: 'Godown Mein Total Maal',
-      kpiItemsCount: 'items registered',
-      kpiStockValue: 'Godown Stock Ki Keemat',
-      kpiTodaySummary: 'Aaj Ka Hisaab (Today)',
-      kpiLowStock: 'Low Stock / Khatam Alert',
-      tabStock: 'Live Godown Stock',
-      tabLedger: 'Aaya / Bika Hisaab (Ledger)',
-      tabReport: 'Kitna Aaya vs Bika Report',
+      subStockIn: 'Stock In / Kharid',
+      subStockOut: 'Stock Out / Bikri',
+      subNewItem: 'Godown mein jodein',
+      quickActionsTitle: 'Turant Entry Karein',
+      recentActivityTitle: 'Haal Ki Entries',
+      pageStockTitle: 'Godown Stock',
+      pageLedgerTitle: 'Aaya / Bika Hisaab',
+      pageReportTitle: 'Kitna Aaya vs Bika Report',
+      kpiTotalStock: 'Total Maal',
+      kpiItemsCount: 'items',
+      kpiStockValue: 'Stock Keemat',
+      kpiTodaySummary: 'Aaj Ka Hisaab',
+      kpiLowStock: 'Low Stock',
     },
     english: {
-      subtitle: 'Track Stock In, Stock Out & Live Warehouse Inventory',
+      navHome: 'Home',
+      navStock: 'Stock',
+      navLedger: 'Ledger',
+      navReport: 'Reports',
       btnStockIn: 'Stock In',
       btnStockOut: 'Stock Out',
       btnNewItem: 'Add Item',
-      kpiTotalStock: 'Total Warehouse Stock',
-      kpiItemsCount: 'registered items',
-      kpiStockValue: 'Inventory Cost Value',
-      kpiTodaySummary: "Today's Movement",
-      kpiLowStock: 'Low / Out of Stock Alert',
-      tabStock: 'Live Warehouse Stock',
-      tabLedger: 'Stock Movement Ledger',
-      tabReport: 'In vs Out Report',
+      subStockIn: 'Purchase / Receive',
+      subStockOut: 'Sale / Dispatch',
+      subNewItem: 'Register product',
+      quickActionsTitle: 'Quick Actions',
+      recentActivityTitle: 'Recent Activity',
+      pageStockTitle: 'Warehouse Stock',
+      pageLedgerTitle: 'Stock Ledger',
+      pageReportTitle: 'In vs Out Report',
+      kpiTotalStock: 'Total Stock',
+      kpiItemsCount: 'items',
+      kpiStockValue: 'Stock Value',
+      kpiTodaySummary: "Today's Summary",
+      kpiLowStock: 'Low Stock',
     },
   };
 
@@ -65,7 +81,7 @@
   let driveModifiedTime = '';
   let deferredInstallPrompt = null;
   let currentLang = localStorage.getItem('godown_lang') || 'hinglish';
-  let activeTab = 'stock';
+  let activePage = 'home';
   let reportPeriod = 'today';
   let txnModalType = 'IN';
   let confirmCallback = null;
@@ -106,7 +122,7 @@
     setTimeout(() => el.remove(), 3500);
   }
 
-  // --- Local Cache & Session Helpers ---
+  // --- Local Cache & Session ---
 
   function cacheKeyForUser(user) {
     const uid = user?.sub || user?.email || 'default';
@@ -149,8 +165,7 @@
   function loadStoredSession() {
     try {
       const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-      if (!raw) return null;
-      return JSON.parse(raw);
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
@@ -166,30 +181,34 @@
 
   function updateDriveStatus(mode, errMsg = '') {
     const pill = $('headerDriveStatus');
-    const badge = $('syncBadge');
+    const dotText = $('headerDriveText');
+    const sheetStatus = $('sheetSyncStatus');
     const modalStatus = $('modalSyncStatus');
 
     pill.classList.remove('syncing', 'error');
-    badge.classList.remove('offline');
+    if (sheetStatus) sheetStatus.classList.remove('error');
 
     if (mode === 'syncing') {
-      pill.textContent = '🔄 Syncing to Google Drive...';
       pill.classList.add('syncing');
-      badge.textContent = '🔄 Drive Syncing...';
+      dotText.textContent = 'Syncing';
+      pill.title = 'Google Drive mein save ho raha hai...';
+      if (sheetStatus) sheetStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
       if (modalStatus) modalStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
     } else if (mode === 'error') {
-      pill.textContent = '⚠️ Drive Sync Error (Retry)';
       pill.classList.add('error');
-      pill.title = errMsg || 'Click to retry Google Drive sync';
-      badge.textContent = '⚠️ Drive Sync Pending';
-      badge.classList.add('offline');
+      dotText.textContent = 'Retry';
+      pill.title = errMsg || 'Tap to retry Google Drive sync';
+      if (sheetStatus) {
+        sheetStatus.classList.add('error');
+        sheetStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
+      }
       if (modalStatus) {
         modalStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
       }
     } else {
-      pill.textContent = '☁️ Synced to Google Drive';
-      pill.title = 'Saara data aapke Google Drive appDataFolder mein saved hai';
-      badge.textContent = '☁️ Synced to Google Drive';
+      dotText.textContent = 'Synced';
+      pill.title = 'Synced to Google Drive (appDataFolder)';
+      if (sheetStatus) sheetStatus.textContent = '☁️ Synced to Google Drive';
       if (modalStatus) {
         modalStatus.textContent = '☁️ Synced (Aapke Google Drive appDataFolder mein safe hai)';
       }
@@ -216,7 +235,7 @@
         const msg = err?.message || 'Drive sync failed';
         updateDriveStatus('error', msg);
         if (err instanceof DriveAuthError) {
-          showToast('Google session expire ho gayi. Top bar mein Retry dabaye.', true);
+          showToast('Google session expire ho gayi. Header mein Retry dabaye.', true);
         } else {
           showToast('Drive sync pending (local saved): ' + msg, true);
         }
@@ -256,7 +275,7 @@
     }
   }
 
-  // --- PWA Install Helpers ---
+  // --- PWA Install ---
 
   function isStandaloneMode() {
     return (
@@ -274,6 +293,7 @@
   }
 
   async function triggerInstallPrompt() {
+    closeMoreSheet();
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
       const choice = await deferredInstallPrompt.userChoice.catch(() => null);
@@ -286,16 +306,17 @@
     openModal('installModal');
   }
 
-  // --- Auth & App Shell ---
+  // --- Auth & User Profile ---
 
-  function renderUserHeader(user) {
+  function renderUserProfile(user) {
     const name = user?.name || user?.email || 'User';
-    $('headerUserName').textContent = name;
-    $('headerUserChip').title = user?.email ? `${name} (${user.email})` : name;
-    $('headerUserInitial').textContent = name.trim().charAt(0).toUpperCase() || 'G';
+    const email = user?.email || 'Google Drive Connected';
+    $('sheetUserName').textContent = name;
+    $('sheetUserEmail').textContent = email;
+    $('sheetUserInitial').textContent = name.trim().charAt(0).toUpperCase() || 'G';
 
-    const avatarEl = $('headerUserAvatar');
-    const initialEl = $('headerUserInitial');
+    const avatarEl = $('sheetUserAvatar');
+    const initialEl = $('sheetUserInitial');
     if (user?.picture) {
       avatarEl.src = user.picture;
       avatarEl.classList.remove('hidden');
@@ -315,6 +336,9 @@
       clearInterval(pollTimer);
       pollTimer = null;
     }
+    closeMoreSheet();
+    closeFullPage('txnPage');
+    closeFullPage('itemPage');
     currentUser = null;
     accessToken = '';
     tokenExpiresAt = 0;
@@ -337,10 +361,11 @@
 
   function enterAppShell(user) {
     currentUser = user;
-    renderUserHeader(user);
+    renderUserProfile(user);
     $('authGate').classList.add('hidden');
     $('appShell').classList.remove('hidden');
     updateInstallButtons();
+    navigateTo(activePage || 'home');
     renderAll();
 
     if (pollTimer) clearInterval(pollTimer);
@@ -362,11 +387,8 @@
       loginText.textContent = 'Google Drive connect ho raha hai...';
       const profile = await fetchGoogleUserProfile(accessToken);
 
-      // Show cached state immediately if available while fetching Drive file
       const cached = readLocalCache(profile);
-      if (cached) {
-        state = cached;
-      }
+      if (cached) state = cached;
 
       const driveRes = await loadOrCreateAppData(accessToken);
       driveFileId = driveRes.fileId;
@@ -489,7 +511,45 @@
     showAuthGate();
   }
 
-  // --- UI Rendering ---
+  // --- Navigation & Drawer ---
+
+  function navigateTo(pageName) {
+    activePage = pageName;
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nav === pageName);
+    });
+    document.querySelectorAll('.page-view').forEach((view) => {
+      view.classList.toggle('active', view.id === `page-${pageName}`);
+    });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function openMoreSheet() {
+    $('moreSheet').classList.remove('hidden');
+    $('btnMoreMenu').setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMoreSheet() {
+    $('moreSheet').classList.add('hidden');
+    $('btnMoreMenu').setAttribute('aria-expanded', 'false');
+  }
+
+  function openFullPage(id) {
+    $(id).classList.remove('hidden');
+  }
+
+  function closeFullPage(id) {
+    $(id).classList.add('hidden');
+  }
+
+  function openModal(id) {
+    $(id).classList.remove('hidden');
+  }
+  function closeModal(id) {
+    $(id).classList.add('hidden');
+  }
+
+  // --- Rendering ---
 
   function applyLanguage() {
     const dict = I18N[currentLang] || I18N.hinglish;
@@ -497,7 +557,10 @@
       const key = el.getAttribute('data-i18n');
       if (dict[key]) el.textContent = dict[key];
     });
-    $('btnLangToggle').textContent = currentLang === 'hinglish' ? 'EN / हिं' : 'हिं / EN';
+    $('sheetLangValue').textContent =
+      currentLang === 'hinglish'
+        ? 'Hinglish (tap for English)'
+        : 'English (tap for Hinglish)';
   }
 
   function getItemTotals(itemId) {
@@ -511,7 +574,7 @@
     return { totalIn, totalOut };
   }
 
-  function renderKpis() {
+  function renderHome() {
     const today = todayStr();
     let totalQty = 0;
     let totalBuyVal = 0;
@@ -543,21 +606,19 @@
     $('kpiTotalQty').textContent = fmtNum(totalQty);
     $('kpiTotalItems').textContent = state.items.length;
     $('kpiStockValue').textContent = fmtMoney(totalBuyVal);
-    $('kpiPotentialSale').textContent = `Bikri Value: ${fmtMoney(totalSellVal)}`;
+    $('kpiPotentialSale').textContent = `Bikri: ${fmtMoney(totalSellVal)}`;
     $('kpiTodayIn').textContent = `+${fmtNum(todayIn)} Aaya`;
     $('kpiTodayOut').textContent = `−${fmtNum(todayOut)} Bika`;
-    $('kpiTodaySales').textContent = `Aaj ki Bikri: ${fmtMoney(todaySaleAmt)}`;
+    $('kpiTodaySales').textContent = `Bikri: ${fmtMoney(todaySaleAmt)}`;
 
     $('kpiLowCount').textContent = lowItems.length;
     const kpiAlertCard = $('btnKpiLowStock');
     if (lowItems.length > 0) {
       kpiAlertCard.classList.add('has-alerts');
-      $('kpiLowMeta').textContent = `${zeroCount} khatam (0), ${
-        lowItems.length - zeroCount
-      } kam bacha hai`;
+      $('kpiLowMeta').textContent = `${zeroCount} khatam, ${lowItems.length - zeroCount} kam`;
     } else {
       kpiAlertCard.classList.remove('has-alerts');
-      $('kpiLowMeta').textContent = 'Sab maal stock mein hai';
+      $('kpiLowMeta').textContent = 'Sab OK hai';
     }
 
     const banner = $('lowStockBanner');
@@ -565,16 +626,45 @@
       banner.classList.add('hidden');
     } else {
       banner.classList.remove('hidden');
-      $('lowStockBannerTitle').textContent = `${lowItems.length} item(s) kam ya khatam ho rahe hain — Godown mein mangwane ki zaroorat!`;
+      $('lowStockBannerTitle').textContent = `${lowItems.length} item(s) kam ya khatam ho rahe hain!`;
       $('lowStockChips').innerHTML = lowItems
-        .slice(0, 8)
+        .slice(0, 6)
         .map(
           (it) => `
           <span class="alert-chip">
-            <strong>${esc(it.name)}</strong>: ${fmtNum(it.stock)} ${esc(it.unit)} bacha
+            <strong>${esc(it.name)}</strong>: ${fmtNum(it.stock)} ${esc(it.unit)}
             <button type="button" data-quick-in="${esc(it.id)}">+ Aaya</button>
           </span>`
         )
+        .join('');
+    }
+
+    const hasItems = state.items.length > 0;
+    $('homeEmptyState').classList.toggle('hidden', hasItems);
+
+    const recent = state.transactions.slice(0, 5);
+    const recentCard = $('homeRecentCard');
+    if (!hasItems || recent.length === 0) {
+      recentCard.classList.add('hidden');
+    } else {
+      recentCard.classList.remove('hidden');
+      $('homeRecentList').innerHTML = recent
+        .map((t) => {
+          const isIn = t.type === 'IN';
+          return `
+            <div class="recent-row">
+              <div class="recent-left">
+                <div class="recent-item">${esc(t.itemName)}</div>
+                <div class="recent-meta">${esc(t.date)}${t.party ? ` · ${esc(t.party)}` : ''}</div>
+              </div>
+              <div class="recent-right">
+                <div class="${isIn ? 'text-in' : 'text-out'}" style="font-weight:800; font-size:0.88rem;">
+                  ${isIn ? '+' : '−'}${fmtNum(t.qty)} ${esc(t.unit)}
+                </div>
+                <div class="recent-meta">${fmtMoney(t.total)}</div>
+              </div>
+            </div>`;
+        })
         .join('');
     }
   }
@@ -600,9 +690,10 @@
     if (state.items.some((i) => i.id === prevItem)) itemSelect.value = prevItem;
   }
 
-  function renderStockTable() {
+  function renderStockPage() {
     const hasItems = state.items.length > 0;
     $('stockTableWrap').classList.toggle('hidden', !hasItems);
+    $('stockCardsList').classList.toggle('hidden', !hasItems);
     $('stockEmptyState').classList.toggle('hidden', hasItems);
     if (!hasItems) return;
 
@@ -628,8 +719,7 @@
     list.sort((a, b) => {
       if (sortMode === 'name') return a.name.localeCompare(b.name);
       if (sortMode === 'stockDesc') return b.stock - a.stock;
-      if (sortMode === 'valueDesc')
-        return b.stock * b.buyPrice - a.stock * a.buyPrice;
+      if (sortMode === 'valueDesc') return b.stock * b.buyPrice - a.stock * a.buyPrice;
       const aLow = a.stock <= a.minStock ? (a.stock <= 0 ? 0 : 1) : 2;
       const bLow = b.stock <= b.minStock ? (b.stock <= 0 ? 0 : 1) : 2;
       if (aLow !== bLow) return aLow - bLow;
@@ -641,6 +731,7 @@
         <tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">
           Koi matching item nahi mila. Search ya filter badal kar dekhein.
         </td></tr>`;
+      $('stockCardsList').innerHTML = `<div class="m-empty-card">Koi matching item nahi mila.</div>`;
       return;
     }
 
@@ -665,17 +756,13 @@
           <tr class="${rowCls}">
             <td>
               <div class="item-title">${esc(it.name)}</div>
-              <div class="item-meta">
-                ${esc(it.category)}${it.sku ? ` · SKU: ${esc(it.sku)}` : ''}
-              </div>
+              <div class="item-meta">${esc(it.category)}${it.sku ? ` · SKU: ${esc(it.sku)}` : ''}</div>
             </td>
             <td><span class="location-tag">${esc(it.location || 'Main Godown')}</span></td>
             <td class="num text-in"><strong>+${fmtNum(totals.totalIn)}</strong> ${esc(it.unit)}</td>
             <td class="num text-out"><strong>−${fmtNum(totals.totalOut)}</strong> ${esc(it.unit)}</td>
             <td class="num">
-              <span class="stock-badge ${badgeCls}" title="${esc(statusNote)}">
-                ${fmtNum(it.stock)} ${esc(it.unit)}
-              </span>
+              <span class="stock-badge ${badgeCls}">${fmtNum(it.stock)} ${esc(it.unit)}</span>
               <div class="item-meta">${esc(statusNote)}</div>
             </td>
             <td class="num">
@@ -685,14 +772,71 @@
             <td class="num"><strong>${fmtMoney(stockVal)}</strong></td>
             <td class="actions-col">
               <div class="row-actions">
-                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}" title="Maal Aaya">+ Aaya</button>
-                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}" title="Maal Bika">− Bika</button>
-                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="Hisaab Dekhein">📒</button>
-                <button class="icon-btn" type="button" data-edit-item="${esc(it.id)}" title="Edit Item">✏️</button>
-                <button class="icon-btn del" type="button" data-delete-item="${esc(it.id)}" title="Delete Item">🗑</button>
+                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}">+ Aaya</button>
+                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}">− Bika</button>
+                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="Hisaab">📒</button>
+                <button class="icon-btn" type="button" data-edit-item="${esc(it.id)}" title="Edit">✏️</button>
+                <button class="icon-btn del" type="button" data-delete-item="${esc(it.id)}" title="Delete">🗑</button>
               </div>
             </td>
           </tr>`;
+      })
+      .join('');
+
+    // Mobile Clean Item Cards
+    $('stockCardsList').innerHTML = list
+      .map((it) => {
+        const totals = getItemTotals(it.id);
+        let badgeCls = 'stock-ok';
+        let rowCls = '';
+        if (it.stock <= 0) {
+          badgeCls = 'stock-zero';
+          rowCls = 'row-out';
+        } else if (it.stock <= it.minStock) {
+          badgeCls = 'stock-low';
+          rowCls = 'row-low';
+        }
+
+        return `
+          <article class="m-card ${rowCls}">
+            <div class="m-card-top">
+              <div>
+                <div class="m-card-title">${esc(it.name)}</div>
+                <div class="m-card-sub">
+                  <span class="location-tag">${esc(it.location || 'Main Godown')}</span>
+                  ${it.category ? ` · ${esc(it.category)}` : ''}
+                </div>
+              </div>
+              <span class="stock-badge ${badgeCls}">${fmtNum(it.stock)} ${esc(it.unit)}</span>
+            </div>
+
+            <div class="m-card-stats">
+              <div>
+                <div class="m-stat-label">Total Aaya</div>
+                <div class="m-stat-val text-in">+${fmtNum(totals.totalIn)} ${esc(it.unit)}</div>
+              </div>
+              <div>
+                <div class="m-stat-label">Total Bika</div>
+                <div class="m-stat-val text-out">−${fmtNum(totals.totalOut)} ${esc(it.unit)}</div>
+              </div>
+              <div>
+                <div class="m-stat-label">Kharid / Bikri</div>
+                <div class="m-stat-val">${fmtMoney(it.buyPrice)} / ${fmtMoney(it.sellPrice)}</div>
+              </div>
+            </div>
+
+            <div class="m-card-actions">
+              <div class="m-card-actions-left">
+                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}">+ Aaya</button>
+                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}">− Bika</button>
+              </div>
+              <div class="m-card-actions-right">
+                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="Hisaab">📒</button>
+                <button class="icon-btn" type="button" data-edit-item="${esc(it.id)}" title="Edit">✏️</button>
+                <button class="icon-btn del" type="button" data-delete-item="${esc(it.id)}" title="Delete">🗑</button>
+              </div>
+            </div>
+          </article>`;
       })
       .join('');
   }
@@ -717,7 +861,7 @@
     });
   }
 
-  function renderLedgerTable() {
+  function renderLedgerPage() {
     const rows = getFilteredLedger();
     let inQty = 0;
     let inAmt = 0;
@@ -742,6 +886,7 @@
     $('ledgerEmptyState').classList.toggle('hidden', rows.length > 0);
     if (rows.length === 0) {
       $('ledgerTableBody').innerHTML = '';
+      $('ledgerCardsList').innerHTML = '';
       return;
     }
 
@@ -778,9 +923,47 @@
               ${t.note ? `<div class="item-meta">${esc(t.note)}</div>` : ''}
             </td>
             <td class="actions-col">
-              <button class="icon-btn del" type="button" data-delete-txn="${esc(t.id)}" title="Undo / Delete Entry">Undo</button>
+              <button class="icon-btn del" type="button" data-delete-txn="${esc(t.id)}">Undo</button>
             </td>
           </tr>`;
+      })
+      .join('');
+
+    $('ledgerCardsList').innerHTML = rows
+      .map((t) => {
+        const isIn = t.type === 'IN';
+        return `
+          <article class="m-card">
+            <div class="m-card-top">
+              <div>
+                <div class="m-card-title">${esc(t.itemName)}</div>
+                <div class="m-card-sub">${esc(t.date)}${t.party ? ` · ${esc(t.party)}` : ''}</div>
+              </div>
+              <span class="pill ${isIn ? 'pill-in' : 'pill-out'}">
+                ${isIn ? '+' : '−'}${fmtNum(t.qty)} ${esc(t.unit)}
+              </span>
+            </div>
+
+            <div class="m-card-stats">
+              <div>
+                <div class="m-stat-label">Amount</div>
+                <div class="m-stat-val">${fmtMoney(t.total)}</div>
+              </div>
+              <div>
+                <div class="m-stat-label">Rate</div>
+                <div class="m-stat-val">${fmtMoney(t.rate)}/${esc(t.unit)}</div>
+              </div>
+              <div>
+                <div class="m-stat-label">Stock Balance</div>
+                <div class="m-stat-val">${fmtNum(t.beforeStock)} → ${fmtNum(t.afterStock)}</div>
+              </div>
+            </div>
+
+            <div class="m-card-actions">
+              <span class="m-card-sub">${esc(t.note || '—')}</span>
+              <button class="icon-btn del" type="button" data-delete-txn="${esc(t.id)}">Undo</button>
+            </div>
+          </article>`;
       })
       .join('');
   }
@@ -800,17 +983,18 @@
     return '';
   }
 
-  function renderReportTable() {
+  function renderReportPage() {
     const startDate = getPeriodStartDate(reportPeriod);
     if (state.items.length === 0) {
       $('reportTableBody').innerHTML = `
         <tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">
           Report dekhne ke liye pehle items add karein.
         </td></tr>`;
+      $('reportCardsList').innerHTML = `<div class="m-empty-card">Report dekhne ke liye pehle items add karein.</div>`;
       return;
     }
 
-    $('reportTableBody').innerHTML = state.items
+    const rowsData = state.items
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((it) => {
@@ -835,7 +1019,12 @@
         if (it.stock <= 0) badge = '<span class="pill pill-danger">Khatam (0)</span>';
         else if (it.stock <= it.minStock) badge = '<span class="pill pill-out">Low Stock</span>';
 
-        return `
+        return { it, pInQty, pOutQty, pInAmt, pOutAmt, badge };
+      });
+
+    $('reportTableBody').innerHTML = rowsData
+      .map(
+        ({ it, pInQty, pOutQty, pInAmt, pOutAmt, badge }) => `
           <tr>
             <td><strong>${esc(it.name)}</strong></td>
             <td><span class="location-tag">${esc(it.location)}</span></td>
@@ -845,38 +1034,52 @@
             <td class="num">${fmtMoney(pOutAmt)}</td>
             <td class="num"><strong>${fmtNum(it.stock)} ${esc(it.unit)}</strong></td>
             <td>${badge}</td>
-          </tr>`;
-      })
+          </tr>`
+      )
+      .join('');
+
+    $('reportCardsList').innerHTML = rowsData
+      .map(
+        ({ it, pInQty, pOutQty, pInAmt, pOutAmt, badge }) => `
+          <article class="m-card">
+            <div class="m-card-top">
+              <div>
+                <div class="m-card-title">${esc(it.name)}</div>
+                <div class="m-card-sub"><span class="location-tag">${esc(it.location)}</span></div>
+              </div>
+              ${badge}
+            </div>
+            <div class="m-card-stats">
+              <div>
+                <div class="m-stat-label">Period Aaya</div>
+                <div class="m-stat-val text-in">+${fmtNum(pInQty)} ${esc(it.unit)}</div>
+                <div class="m-stat-label">${fmtMoney(pInAmt)}</div>
+              </div>
+              <div>
+                <div class="m-stat-label">Period Bika</div>
+                <div class="m-stat-val text-out">−${fmtNum(pOutQty)} ${esc(it.unit)}</div>
+                <div class="m-stat-label">${fmtMoney(pOutAmt)}</div>
+              </div>
+              <div>
+                <div class="m-stat-label">Godown Stock</div>
+                <div class="m-stat-val">${fmtNum(it.stock)} ${esc(it.unit)}</div>
+              </div>
+            </div>
+          </article>`
+      )
       .join('');
   }
 
   function renderAll() {
     applyLanguage();
-    renderKpis();
+    renderHome();
     populateFilters();
-    renderStockTable();
-    renderLedgerTable();
-    renderReportTable();
+    renderStockPage();
+    renderLedgerPage();
+    renderReportPage();
   }
 
-  function switchTab(tabName) {
-    activeTab = tabName;
-    document.querySelectorAll('.tab').forEach((btn) => {
-      const isMatch = btn.dataset.tab === tabName;
-      btn.classList.toggle('active', isMatch);
-      btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-    });
-    document.querySelectorAll('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('active', panel.id === `panel-${tabName}`);
-    });
-  }
-
-  function openModal(id) {
-    $(id).classList.remove('hidden');
-  }
-  function closeModal(id) {
-    $(id).classList.add('hidden');
-  }
+  // --- Dedicated Full-Screen Action Pages ---
 
   function setTxnType(type) {
     txnModalType = type;
@@ -884,8 +1087,8 @@
     $('switchIn').className = `type-btn${isIn ? ' active-in' : ''}`;
     $('switchOut').className = `type-btn${!isIn ? ' active-out' : ''}`;
     $('txnModalTitle').textContent = isIn
-      ? 'Maal Aaya (Godown Stock In)'
-      : 'Maal Bika (Godown Stock Out)';
+      ? 'Maal Aaya (Stock In)'
+      : 'Maal Bika (Stock Out)';
     $('txnPartyLabel').textContent = isIn
       ? 'Supplier / Kahan Se Aaya'
       : 'Customer / Kisko Becha';
@@ -906,9 +1109,7 @@
     }
 
     $('txnUnitLabel').textContent = `(${item.unit})`;
-    $('txnItemHint').textContent = `Godown mein abhi: ${fmtNum(item.stock)} ${item.unit} | Jagah: ${
-      item.location
-    }`;
+    $('txnItemHint').textContent = `Godown mein abhi: ${fmtNum(item.stock)} ${item.unit} | Jagah: ${item.location}`;
     const defaultRate = txnModalType === 'IN' ? item.buyPrice : item.sellPrice;
     if ($('txnRate').dataset.autoSet !== 'manual') {
       $('txnRate').value = defaultRate || '';
@@ -946,10 +1147,10 @@
     }
   }
 
-  function openTxnModal(type = 'IN', preselectItemId = '') {
+  function openTxnPage(type = 'IN', preselectItemId = '') {
     if (state.items.length === 0) {
       showToast('Pehle kam se kam ek item add karein!', true);
-      openItemModal();
+      openItemPage();
       return;
     }
 
@@ -972,11 +1173,11 @@
     $('txnError').classList.add('hidden');
 
     setTxnType(type);
-    openModal('txnModal');
+    openFullPage('txnPage');
     setTimeout(() => $('txnQty').focus(), 40);
   }
 
-  function openItemModal(item = null) {
+  function openItemPage(item = null) {
     $('itemForm').reset();
     $('itemError').classList.add('hidden');
     if (item) {
@@ -1003,7 +1204,7 @@
       $('itemLocation').value = 'Main Godown';
       $('openingStockGroup').classList.remove('hidden');
     }
-    openModal('itemModal');
+    openFullPage('itemPage');
     setTimeout(() => $('itemName').focus(), 40);
   }
 
@@ -1015,6 +1216,7 @@
   }
 
   async function openPhoneSyncModal() {
+    closeMoreSheet();
     openModal('syncModal');
     const listEl = $('lanUrlList');
     listEl.innerHTML = `
@@ -1058,6 +1260,7 @@
   }
 
   function exportStockCsv() {
+    closeMoreSheet();
     const header = [
       'Item Name',
       'SKU',
@@ -1095,6 +1298,7 @@
   }
 
   function exportLedgerCsv() {
+    closeMoreSheet();
     const header = [
       'Date',
       'Type',
@@ -1128,7 +1332,8 @@
     showToast('Ledger CSV download ho gaya!');
   }
 
-  // Event Wiring
+  // --- Event Wiring ---
+
   function bindEvents() {
     $('btnGoogleLogin').addEventListener('click', () => startGoogleOAuth('select_account'));
 
@@ -1142,6 +1347,13 @@
       } else {
         syncFromDriveIfChanged();
       }
+    });
+
+    // More drawer / bottom sheet
+    $('btnMoreMenu').addEventListener('click', openMoreSheet);
+    $('btnCloseMoreSheet').addEventListener('click', closeMoreSheet);
+    $('moreSheet').addEventListener('click', (e) => {
+      if (e.target === $('moreSheet')) closeMoreSheet();
     });
 
     $('btnLogout').addEventListener('click', () => {
@@ -1163,23 +1375,42 @@
 
     $('btnInstallApp').addEventListener('click', triggerInstallPrompt);
     $('btnAuthInstall').addEventListener('click', triggerInstallPrompt);
-
-    $('btnQuickIn').addEventListener('click', () => openTxnModal('IN'));
-    $('btnQuickOut').addEventListener('click', () => openTxnModal('OUT'));
-    $('btnAddItem').addEventListener('click', () => openItemModal());
-    $('btnMobIn').addEventListener('click', () => openTxnModal('IN'));
-    $('btnMobOut').addEventListener('click', () => openTxnModal('OUT'));
-    $('btnMobItem').addEventListener('click', () => openItemModal());
     $('btnPhoneSync').addEventListener('click', openPhoneSyncModal);
-    $('btnEmptyAddItem').addEventListener('click', () => openItemModal());
 
+    // Navigation (Sidebar + Bottom Nav)
+    document.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => navigateTo(btn.dataset.nav));
+    });
+    $('btnViewAllLedger').addEventListener('click', () => navigateTo('ledger'));
+
+    // Quick Actions (Home, Sidebar, Stock header, Empty states)
+    $('btnQuickIn').addEventListener('click', () => openTxnPage('IN'));
+    $('btnQuickOut').addEventListener('click', () => openTxnPage('OUT'));
+    $('btnAddItem').addEventListener('click', () => openItemPage());
+    $('btnSidebarIn').addEventListener('click', () => openTxnPage('IN'));
+    $('btnSidebarOut').addEventListener('click', () => openTxnPage('OUT'));
+    $('btnSidebarItem').addEventListener('click', () => openItemPage());
+    $('btnStockAddItem').addEventListener('click', () => openItemPage());
+    $('btnEmptyAddItem').addEventListener('click', () => openItemPage());
+    $('btnHomeEmptyAdd').addEventListener('click', () => openItemPage());
+
+    // Dedicated full-screen page back buttons
+    $('btnCloseTxnPage').addEventListener('click', () => closeFullPage('txnPage'));
+    $('btnCloseItemPage').addEventListener('click', () => closeFullPage('itemPage'));
+    document.querySelectorAll('[data-close-page]').forEach((btn) => {
+      btn.addEventListener('click', () => closeFullPage(btn.dataset.closePage));
+    });
+
+    // Demo Data
     const seedHandler = () => {
+      closeMoreSheet();
       commitStateMutation(createDemoData());
       showToast('Sample godown data load ho gaya!');
     };
     $('btnEmptyLoadDemo').addEventListener('click', seedHandler);
+    $('btnHomeEmptyDemo').addEventListener('click', seedHandler);
     $('btnLoadDemo').addEventListener('click', () => {
-      $('toolsDropdown').classList.remove('open');
+      closeMoreSheet();
       if (state.items.length > 0) {
         askConfirm(
           'Load Sample Data?',
@@ -1195,35 +1426,20 @@
       currentLang = currentLang === 'hinglish' ? 'english' : 'hinglish';
       localStorage.setItem('godown_lang', currentLang);
       applyLanguage();
+      closeMoreSheet();
     });
-
-    // Tools dropdown
-    $('btnToolsMenu').addEventListener('click', (e) => {
-      e.stopPropagation();
-      const dropdown = $('toolsDropdown');
-      const menu = $('toolsMenu');
-      const isOpening = !dropdown.classList.contains('open');
-      if (isOpening) {
-        const rect = $('btnToolsMenu').getBoundingClientRect();
-        if (rect.right < 240) {
-          menu.style.left = '0';
-          menu.style.right = 'auto';
-        } else {
-          menu.style.right = '0';
-          menu.style.left = 'auto';
-        }
-      }
-      dropdown.classList.toggle('open');
-    });
-    document.addEventListener('click', () => $('toolsDropdown').classList.remove('open'));
 
     $('btnExportStockCsv').addEventListener('click', exportStockCsv);
     $('btnExportLedgerCsv').addEventListener('click', exportLedgerCsv);
     $('btnReportCsv').addEventListener('click', exportStockCsv);
-    $('btnPrintStock').addEventListener('click', () => window.print());
+    $('btnPrintStock').addEventListener('click', () => {
+      closeMoreSheet();
+      window.print();
+    });
     $('btnReportPrint').addEventListener('click', () => window.print());
 
     $('btnBackupJson').addEventListener('click', () => {
+      closeMoreSheet();
       downloadFile(
         `godown-backup-${todayStr()}.json`,
         JSON.stringify(state, null, 2),
@@ -1232,7 +1448,10 @@
       showToast('Backup JSON download ho gaya!');
     });
 
-    $('btnRestoreJson').addEventListener('click', () => $('restoreFileInput').click());
+    $('btnRestoreJson').addEventListener('click', () => {
+      closeMoreSheet();
+      $('restoreFileInput').click();
+    });
     $('restoreFileInput').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1250,6 +1469,7 @@
     });
 
     $('btnResetAll').addEventListener('click', () => {
+      closeMoreSheet();
       askConfirm(
         'Sabhi Data Clear Karein?',
         'Saare items aur hisaab delete ho jayenge. Pehle JSON backup lena achha rahega!',
@@ -1260,24 +1480,19 @@
       );
     });
 
-    // Tabs
-    document.querySelectorAll('.tab').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-
     // Low stock shortcuts
     const showLowOnly = () => {
-      switchTab('stock');
+      navigateTo('stock');
       $('stockStatusFilter').value = 'LOW';
-      renderStockTable();
+      renderStockPage();
     };
     $('btnKpiLowStock').addEventListener('click', showLowOnly);
     $('btnShowOnlyLow').addEventListener('click', showLowOnly);
 
     // Stock filters
     ['stockSearch', 'stockCategoryFilter', 'stockStatusFilter', 'stockSort'].forEach((id) => {
-      $(id).addEventListener('input', renderStockTable);
-      $(id).addEventListener('change', renderStockTable);
+      $(id).addEventListener('input', renderStockPage);
+      $(id).addEventListener('change', renderStockPage);
     });
 
     // Ledger filters
@@ -1288,8 +1503,8 @@
       'ledgerFromDate',
       'ledgerToDate',
     ].forEach((id) => {
-      $(id).addEventListener('input', renderLedgerTable);
-      $(id).addEventListener('change', renderLedgerTable);
+      $(id).addEventListener('input', renderLedgerPage);
+      $(id).addEventListener('change', renderLedgerPage);
     });
     $('btnClearLedgerFilters').addEventListener('click', () => {
       $('ledgerSearch').value = '';
@@ -1297,7 +1512,7 @@
       $('ledgerItemFilter').value = 'ALL';
       $('ledgerFromDate').value = '';
       $('ledgerToDate').value = '';
-      renderLedgerTable();
+      renderLedgerPage();
     });
 
     // Report period buttons
@@ -1308,7 +1523,7 @@
           .forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         reportPeriod = btn.dataset.period;
-        renderReportTable();
+        renderReportPage();
       });
     });
 
@@ -1336,28 +1551,28 @@
 
       const inBtn = e.target.closest('[data-quick-in]');
       if (inBtn) {
-        openTxnModal('IN', inBtn.dataset.quickIn);
+        openTxnPage('IN', inBtn.dataset.quickIn);
         return;
       }
 
       const outBtn = e.target.closest('[data-quick-out]');
       if (outBtn) {
-        openTxnModal('OUT', outBtn.dataset.quickOut);
+        openTxnPage('OUT', outBtn.dataset.quickOut);
         return;
       }
 
       const ledgerBtn = e.target.closest('[data-view-ledger]');
       if (ledgerBtn) {
         $('ledgerItemFilter').value = ledgerBtn.dataset.viewLedger;
-        switchTab('ledger');
-        renderLedgerTable();
+        navigateTo('ledger');
+        renderLedgerPage();
         return;
       }
 
       const editBtn = e.target.closest('[data-edit-item]');
       if (editBtn) {
         const item = state.items.find((i) => i.id === editBtn.dataset.editItem);
-        if (item) openItemModal(item);
+        if (item) openItemPage(item);
         return;
       }
 
@@ -1407,9 +1622,10 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        document
-          .querySelectorAll('.modal-backdrop')
-          .forEach((b) => b.classList.add('hidden'));
+        document.querySelectorAll('.modal-backdrop').forEach((b) => b.classList.add('hidden'));
+        closeMoreSheet();
+        closeFullPage('txnPage');
+        closeFullPage('itemPage');
       }
     });
 
@@ -1422,7 +1638,7 @@
       }
     });
 
-    // Txn modal
+    // Txn page controls
     $('switchIn').addEventListener('click', () => setTxnType('IN'));
     $('switchOut').addEventListener('click', () => setTxnType('OUT'));
     $('txnItem').addEventListener('change', () => {
@@ -1449,7 +1665,7 @@
           note: $('txnNote').value.trim(),
         };
         const res = recordTransactionInState(state, payload);
-        closeModal('txnModal');
+        closeFullPage('txnPage');
         commitStateMutation(res.state);
         const verb = txnModalType === 'IN' ? 'godown mein add hua' : 'bik gaya';
         showToast(
@@ -1461,7 +1677,7 @@
       }
     });
 
-    // Item modal
+    // Item page submit
     $('itemForm').addEventListener('submit', (e) => {
       e.preventDefault();
       $('itemError').classList.add('hidden');
@@ -1490,7 +1706,7 @@
           commitStateMutation(res.state);
           showToast(`✓ "${payload.name}" add ho gaya!`);
         }
-        closeModal('itemModal');
+        closeFullPage('itemPage');
       } catch (err) {
         $('itemError').textContent = err.message;
         $('itemError').classList.remove('hidden');

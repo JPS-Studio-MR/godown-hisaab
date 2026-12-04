@@ -58,290 +58,349 @@
     </div>
   </div>
 
+  <!-- MAIN APP SHELL -->
   <div class="app-shell hidden" id="appShell">
-    <!-- Top Header -->
+    <!-- Minimal 1-Line Top Header -->
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand">
+        <div class="topbar-left">
           <div class="brand-logo" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
               <path d="m3.3 7 8.7 5 8.7-5"/>
               <path d="M12 22V12"/>
             </svg>
           </div>
-          <div>
-            <div class="brand-title-row">
-              <h1 class="brand-title">Godown Hisaab</h1>
-              <button type="button" class="drive-status-pill" id="headerDriveStatus" title="Google Drive sync status">
-                ☁️ Synced to Google Drive
-              </button>
-            </div>
-            <p class="brand-sub" data-i18n="subtitle">Maal Aaya, Maal Bika aur Live Godown Stock — ek jagah</p>
-          </div>
+          <h1 class="brand-title">Godown Hisaab</h1>
+          <button type="button" class="drive-dot-btn" id="headerDriveStatus" title="Synced to Google Drive" aria-label="Google Drive Sync Status">
+            <span class="drive-dot" id="headerDriveDot"></span>
+            <span class="drive-dot-label" id="headerDriveText">Drive</span>
+          </button>
         </div>
 
-        <div class="topbar-actions">
-          <button class="btn btn-in" id="btnQuickIn" type="button">
-            <span>+</span> <span data-i18n="btnStockIn">Maal Aaya</span>
-          </button>
-          <button class="btn btn-out" id="btnQuickOut" type="button">
-            <span>−</span> <span data-i18n="btnStockOut">Maal Bika</span>
-          </button>
-          <button class="btn btn-primary" id="btnAddItem" type="button">
-            <span>+</span> <span data-i18n="btnNewItem">Naya Item</span>
-          </button>
-          <button class="btn btn-install hidden" id="btnInstallApp" type="button" title="Install app on Home Screen">
-            📲 Install App
-          </button>
-          <button class="btn btn-ghost" id="btnPhoneSync" type="button" title="Android & iOS Phone Connect / Drive Sync">
-            📱 Phone Sync
-          </button>
-          <button class="btn btn-ghost btn-lang" id="btnLangToggle" type="button" title="Switch language labels">
-            EN / हिं
-          </button>
-          <div class="user-chip" id="headerUserChip" title="Google Account">
-            <img id="headerUserAvatar" class="user-avatar hidden" alt="User avatar" referrerpolicy="no-referrer" />
-            <span id="headerUserInitial" class="user-initial">G</span>
-            <span id="headerUserName" class="user-name">User</span>
-          </div>
-          <button class="btn btn-ghost btn-logout" id="btnLogout" type="button" title="Logout">
-            Logout
-          </button>
-          <div class="dropdown" id="toolsDropdown">
-            <button class="btn btn-ghost" id="btnToolsMenu" type="button">⋮ More</button>
-            <div class="dropdown-menu" id="toolsMenu">
-              <button type="button" id="btnLoadDemo">Load Sample Godown Data</button>
-              <button type="button" id="btnExportStockCsv">Export Stock Sheet (CSV)</button>
-              <button type="button" id="btnExportLedgerCsv">Export Full Ledger (CSV)</button>
-              <button type="button" id="btnBackupJson">Download Backup (JSON)</button>
-              <button type="button" id="btnRestoreJson">Restore Backup (JSON)</button>
-              <button type="button" id="btnPrintStock">Print Godown Report</button>
-              <hr />
-              <button type="button" class="danger-text" id="btnResetAll">Clear All Data</button>
-            </div>
-          </div>
-          <input type="file" id="restoreFileInput" accept=".json,application/json" hidden />
-        </div>
+        <button class="more-menu-btn" id="btnMoreMenu" type="button" aria-label="More options" aria-expanded="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="1.3" fill="currentColor"/>
+            <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
+            <circle cx="12" cy="19" r="1.3" fill="currentColor"/>
+          </svg>
+        </button>
       </div>
     </header>
 
-    <main class="main-content">
-      <!-- KPI Cards -->
-      <section class="kpi-grid" aria-label="Inventory Summary">
-        <div class="kpi-card">
-          <div class="kpi-label" data-i18n="kpiTotalStock">Godown Mein Total Maal</div>
-          <div class="kpi-value" id="kpiTotalQty">0</div>
-          <div class="kpi-meta"><span id="kpiTotalItems">0</span> <span data-i18n="kpiItemsCount">items registered</span></div>
-        </div>
-
-        <div class="kpi-card">
-          <div class="kpi-label" data-i18n="kpiStockValue">Godown Stock Ki Keemat</div>
-          <div class="kpi-value" id="kpiStockValue">₹0</div>
-          <div class="kpi-meta" id="kpiPotentialSale">Bikri Value: ₹0</div>
-        </div>
-
-        <div class="kpi-card">
-          <div class="kpi-label" data-i18n="kpiTodaySummary">Aaj Ka Hisaab (Today)</div>
-          <div class="kpi-today-split">
-            <span class="pill pill-in" id="kpiTodayIn">+0 Aaya</span>
-            <span class="pill pill-out" id="kpiTodayOut">−0 Bika</span>
-          </div>
-          <div class="kpi-meta" id="kpiTodaySales">Aaj ki Bikri: ₹0</div>
-        </div>
-
-        <button class="kpi-card kpi-card-alert" id="btnKpiLowStock" type="button">
-          <div class="kpi-label" data-i18n="kpiLowStock">Low Stock / Khatam Alert</div>
-          <div class="kpi-value" id="kpiLowCount">0</div>
-          <div class="kpi-meta" id="kpiLowMeta">Sab maal stock mein hai</div>
-        </button>
-      </section>
-
-      <!-- Low Stock Alert Banner -->
-      <section class="alert-banner hidden" id="lowStockBanner" aria-live="polite">
-        <div class="alert-banner-header">
-          <div class="alert-title-wrap">
-            <span class="alert-dot"></span>
-            <strong id="lowStockBannerTitle">Maal Khatam Hone Wala Hai — Mangwane Ki Zaroorat!</strong>
-          </div>
-          <button class="btn-link" id="btnShowOnlyLow" type="button">Filter Low Stock Items</button>
-        </div>
-        <div class="alert-chips" id="lowStockChips"></div>
-      </section>
-
-      <!-- Navigation Tabs -->
-      <div class="tabs-bar">
-        <div class="tabs" role="tablist">
-          <button class="tab active" data-tab="stock" role="tab" aria-selected="true" data-i18n="tabStock">
-            Live Godown Stock
+    <div class="app-layout">
+      <!-- Desktop Left Sidebar -->
+      <aside class="desktop-sidebar" aria-label="Primary Navigation">
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-nav="home" type="button">
+            <span class="nav-icon">🏠</span>
+            <span data-i18n="navHome">Home</span>
           </button>
-          <button class="tab" data-tab="ledger" role="tab" aria-selected="false" data-i18n="tabLedger">
-            Aaya / Bika Hisaab (Ledger)
+          <button class="nav-item" data-nav="stock" type="button">
+            <span class="nav-icon">📦</span>
+            <span data-i18n="navStock">Stock</span>
           </button>
-          <button class="tab" data-tab="report" role="tab" aria-selected="false" data-i18n="tabReport">
-            Kitna Aaya vs Bika Report
+          <button class="nav-item" data-nav="ledger" type="button">
+            <span class="nav-icon">📒</span>
+            <span data-i18n="navLedger">Hisaab</span>
           </button>
-        </div>
-        <div class="sync-badge" id="syncBadge">Saved on Disk</div>
-      </div>
+          <button class="nav-item" data-nav="report" type="button">
+            <span class="nav-icon">📊</span>
+            <span data-i18n="navReport">Reports</span>
+          </button>
+        </nav>
 
-      <!-- TAB 1: LIVE GODOWN STOCK -->
-      <section class="tab-panel active" id="panel-stock">
-        <div class="toolbar">
-          <div class="search-box">
-            <input type="search" id="stockSearch" placeholder="Item naam, SKU ya godown jagah khojein..." />
+        <div class="sidebar-quick">
+          <button class="btn btn-in sidebar-btn" id="btnSidebarIn" type="button">+ <span data-i18n="btnStockIn">Maal Aaya</span></button>
+          <button class="btn btn-out sidebar-btn" id="btnSidebarOut" type="button">− <span data-i18n="btnStockOut">Maal Bika</span></button>
+          <button class="btn btn-primary sidebar-btn" id="btnSidebarItem" type="button">+ <span data-i18n="btnNewItem">Naya Item</span></button>
+        </div>
+      </aside>
+
+      <!-- Main Viewport -->
+      <main class="main-content">
+        <!-- PAGE 1: HOME (DASHBOARD) -->
+        <section class="page-view active" id="page-home" aria-label="Home Dashboard">
+          <!-- Compact 2x2 KPI Grid -->
+          <div class="kpi-grid-2x2">
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiTotalStock">Total Maal</div>
+              <div class="kpi-value" id="kpiTotalQty">0</div>
+              <div class="kpi-meta"><span id="kpiTotalItems">0</span> <span data-i18n="kpiItemsCount">items</span></div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiStockValue">Stock Keemat</div>
+              <div class="kpi-value" id="kpiStockValue">₹0</div>
+              <div class="kpi-meta" id="kpiPotentialSale">Bikri: ₹0</div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-label" data-i18n="kpiTodaySummary">Aaj Ka Hisaab</div>
+              <div class="kpi-today-split">
+                <span class="pill pill-in" id="kpiTodayIn">+0 Aaya</span>
+                <span class="pill pill-out" id="kpiTodayOut">−0 Bika</span>
+              </div>
+              <div class="kpi-meta" id="kpiTodaySales">Bikri: ₹0</div>
+            </div>
+
+            <button class="kpi-card kpi-card-alert" id="btnKpiLowStock" type="button">
+              <div class="kpi-label" data-i18n="kpiLowStock">Low Stock</div>
+              <div class="kpi-value" id="kpiLowCount">0</div>
+              <div class="kpi-meta" id="kpiLowMeta">Sab OK hai</div>
+            </button>
           </div>
-          <div class="filter-group">
-            <select id="stockCategoryFilter">
-              <option value="ALL">All Categories</option>
-            </select>
-            <select id="stockStatusFilter">
-              <option value="ALL">Sabhi Status (All)</option>
-              <option value="LOW">Low / Khatam Stock</option>
-              <option value="OUT">0 Stock (Khatam)</option>
-              <option value="OK">Sufficient Stock</option>
-            </select>
-            <select id="stockSort">
-              <option value="lowFirst">Sort: Low Stock First</option>
-              <option value="name">Sort: Name (A-Z)</option>
-              <option value="stockDesc">Sort: High Stock First</option>
-              <option value="valueDesc">Sort: High Value First</option>
-            </select>
+
+          <!-- Big Clean Quick-Action Buttons -->
+          <div class="home-actions-card">
+            <h2 class="section-heading" data-i18n="quickActionsTitle">Turant Entry Karein</h2>
+            <div class="home-actions-grid">
+              <button class="action-tile action-in" id="btnQuickIn" type="button">
+                <span class="action-tile-icon">+</span>
+                <span class="action-tile-title" data-i18n="btnStockIn">Maal Aaya</span>
+                <span class="action-tile-sub" data-i18n="subStockIn">Stock In / Kharid</span>
+              </button>
+              <button class="action-tile action-out" id="btnQuickOut" type="button">
+                <span class="action-tile-icon">−</span>
+                <span class="action-tile-title" data-i18n="btnStockOut">Maal Bika</span>
+                <span class="action-tile-sub" data-i18n="subStockOut">Stock Out / Bikri</span>
+              </button>
+              <button class="action-tile action-primary" id="btnAddItem" type="button">
+                <span class="action-tile-icon">＋</span>
+                <span class="action-tile-title" data-i18n="btnNewItem">Naya Item</span>
+                <span class="action-tile-sub" data-i18n="subNewItem">Godown mein jodein</span>
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div class="table-card" id="stockTableWrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Item &amp; Category</th>
-                <th>Godown / Jagah</th>
-                <th class="num">Total Aaya</th>
-                <th class="num">Total Bika</th>
-                <th class="num">Godown Mein Bacha</th>
-                <th class="num">Rate (Kharid / Bikri)</th>
-                <th class="num">Stock Value</th>
-                <th class="actions-col">Quick Entry</th>
-              </tr>
-            </thead>
-            <tbody id="stockTableBody"></tbody>
-          </table>
-        </div>
-
-        <div class="empty-state hidden" id="stockEmptyState">
-          <div class="empty-icon">📦</div>
-          <h3>Abhi Godown Khali Hai</h3>
-          <p>Apna pehla item add karein aur turant "Maal Aaya" aur "Maal Bika" ka hisaab shuru karein.</p>
-          <div class="empty-actions">
-            <button class="btn btn-primary" id="btnEmptyAddItem" type="button">+ Pehla Item Add Karein</button>
-            <button class="btn btn-ghost" id="btnEmptyLoadDemo" type="button">Sample Data Dekhein (Demo)</button>
+          <!-- Low Stock Alert Banner -->
+          <div class="alert-banner hidden" id="lowStockBanner" aria-live="polite">
+            <div class="alert-banner-header">
+              <div class="alert-title-wrap">
+                <span class="alert-dot"></span>
+                <strong id="lowStockBannerTitle">Maal Khatam Hone Wala Hai!</strong>
+              </div>
+              <button class="btn-link" id="btnShowOnlyLow" type="button">Stock Dekhein →</button>
+            </div>
+            <div class="alert-chips" id="lowStockChips"></div>
           </div>
-        </div>
-      </section>
 
-      <!-- TAB 2: LEDGER / HISAAB -->
-      <section class="tab-panel" id="panel-ledger">
-        <div class="toolbar">
-          <div class="search-box">
-            <input type="search" id="ledgerSearch" placeholder="Item, Party naam ya bill note khojein..." />
+          <!-- Recent Activity Preview / Empty Welcome -->
+          <div class="home-recent-card hidden" id="homeRecentCard">
+            <div class="card-header-row">
+              <h2 class="section-heading" style="margin:0;" data-i18n="recentActivityTitle">Haal Ki Entries</h2>
+              <button class="btn-link" id="btnViewAllLedger" type="button">Poora Hisaab →</button>
+            </div>
+            <div class="recent-list" id="homeRecentList"></div>
           </div>
-          <div class="filter-group">
-            <select id="ledgerTypeFilter">
-              <option value="ALL">Sabhi Entries (Aaya + Bika)</option>
-              <option value="IN">Sirf Maal Aaya (Stock In)</option>
-              <option value="OUT">Sirf Maal Bika (Stock Out)</option>
-            </select>
-            <select id="ledgerItemFilter">
-              <option value="ALL">Sabhi Items</option>
-            </select>
-            <input type="date" id="ledgerFromDate" title="From Date" />
-            <input type="date" id="ledgerToDate" title="To Date" />
-            <button class="btn btn-ghost btn-sm" id="btnClearLedgerFilters" type="button">Reset</button>
+
+          <div class="empty-state hidden" id="homeEmptyState">
+            <div class="empty-icon">📦</div>
+            <h3>Abhi Godown Khali Hai</h3>
+            <p>Apna pehla item add karein aur turant "Maal Aaya" aur "Maal Bika" ka hisaab shuru karein.</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" id="btnHomeEmptyAdd" type="button">+ Pehla Item Add Karein</button>
+              <button class="btn btn-ghost" id="btnHomeEmptyDemo" type="button">Sample Data Dekhein</button>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div class="ledger-summary-strip" id="ledgerSummaryStrip">
-          <span>Entries: <strong id="lsCount">0</strong></span>
-          <span class="text-in">Total Aaya: <strong id="lsInQty">0</strong> (<span id="lsInAmt">₹0</span>)</span>
-          <span class="text-out">Total Bika: <strong id="lsOutQty">0</strong> (<span id="lsOutAmt">₹0</span>)</span>
-        </div>
-
-        <div class="table-card">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Item</th>
-                <th class="num">Quantity</th>
-                <th class="num">Rate &amp; Total</th>
-                <th class="num">Stock Balance</th>
-                <th>Party / Note</th>
-                <th class="actions-col">Undo</th>
-              </tr>
-            </thead>
-            <tbody id="ledgerTableBody"></tbody>
-          </table>
-        </div>
-
-        <div class="empty-state hidden" id="ledgerEmptyState">
-          <div class="empty-icon">📒</div>
-          <h3>Koi Entry Nahi Mili</h3>
-          <p>Filters clear karein ya "+ Maal Aaya" / "− Maal Bika" button se entry darj karein.</p>
-        </div>
-      </section>
-
-      <!-- TAB 3: ITEM-WISE SUMMARY REPORT -->
-      <section class="tab-panel" id="panel-report">
-        <div class="toolbar">
-          <div class="period-pills" role="group" aria-label="Report Period">
-            <button class="period-btn active" data-period="today" type="button">Aaj (Today)</button>
-            <button class="period-btn" data-period="7days" type="button">Pichle 7 Din</button>
-            <button class="period-btn" data-period="month" type="button">Is Mahine</button>
-            <button class="period-btn" data-period="all" type="button">All Time</button>
+        <!-- PAGE 2: STOCK -->
+        <section class="page-view" id="page-stock" aria-label="Stock Inventory">
+          <div class="page-title-bar">
+            <h2 class="page-title" data-i18n="pageStockTitle">Godown Stock</h2>
+            <button class="btn btn-primary btn-sm" id="btnStockAddItem" type="button">+ <span data-i18n="btnNewItem">Naya Item</span></button>
           </div>
-          <div class="filter-group">
-            <button class="btn btn-ghost btn-sm" id="btnReportCsv" type="button">⬇ Export CSV</button>
-            <button class="btn btn-ghost btn-sm" id="btnReportPrint" type="button">🖨 Print</button>
+
+          <div class="toolbar">
+            <div class="search-box">
+              <input type="search" id="stockSearch" placeholder="Item naam, SKU ya godown jagah khojein..." />
+            </div>
+            <div class="filter-group">
+              <select id="stockCategoryFilter">
+                <option value="ALL">All Categories</option>
+              </select>
+              <select id="stockStatusFilter">
+                <option value="ALL">Sabhi Status</option>
+                <option value="LOW">Low / Khatam</option>
+                <option value="OUT">0 Stock</option>
+                <option value="OK">In Stock</option>
+              </select>
+              <select id="stockSort">
+                <option value="lowFirst">Low Stock First</option>
+                <option value="name">Name (A-Z)</option>
+                <option value="stockDesc">High Stock</option>
+                <option value="valueDesc">High Value</option>
+              </select>
+            </div>
           </div>
-        </div>
 
-        <div class="table-card">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Item Name</th>
-                <th>Godown Jagah</th>
-                <th class="num">Period Maal Aaya</th>
-                <th class="num">Period Maal Bika</th>
-                <th class="num">Kharid (₹)</th>
-                <th class="num">Bikri (₹)</th>
-                <th class="num">Abhi Godown Mein</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="reportTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
+          <!-- Desktop Table -->
+          <div class="table-card desktop-only" id="stockTableWrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Item &amp; Category</th>
+                  <th>Godown / Jagah</th>
+                  <th class="num">Total Aaya</th>
+                  <th class="num">Total Bika</th>
+                  <th class="num">Godown Mein Bacha</th>
+                  <th class="num">Rate (Kharid / Bikri)</th>
+                  <th class="num">Stock Value</th>
+                  <th class="actions-col">Quick Entry</th>
+                </tr>
+              </thead>
+              <tbody id="stockTableBody"></tbody>
+            </table>
+          </div>
 
-    <!-- Mobile Sticky Bottom Bar (inside appShell so hidden on Login screen) -->
-    <nav class="mobile-bottom-bar" aria-label="Quick Mobile Actions">
-      <button class="btn btn-in" id="btnMobIn" type="button">+ Maal Aaya</button>
-      <button class="btn btn-out" id="btnMobOut" type="button">− Maal Bika</button>
-      <button class="btn btn-primary" id="btnMobItem" type="button">+ Item</button>
+          <!-- Mobile Item Cards -->
+          <div class="mobile-cards-list mobile-only" id="stockCardsList"></div>
+
+          <div class="empty-state hidden" id="stockEmptyState">
+            <div class="empty-icon">📦</div>
+            <h3>Abhi Godown Khali Hai</h3>
+            <p>Apna pehla item add karein aur turant "Maal Aaya" aur "Maal Bika" ka hisaab shuru karein.</p>
+            <div class="empty-actions">
+              <button class="btn btn-primary" id="btnEmptyAddItem" type="button">+ Pehla Item Add Karein</button>
+              <button class="btn btn-ghost" id="btnEmptyLoadDemo" type="button">Sample Data Dekhein (Demo)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAGE 3: HISAAB (LEDGER) -->
+        <section class="page-view" id="page-ledger" aria-label="Stock Movement Ledger">
+          <div class="page-title-bar">
+            <h2 class="page-title" data-i18n="pageLedgerTitle">Aaya / Bika Hisaab</h2>
+          </div>
+
+          <div class="toolbar">
+            <div class="search-box">
+              <input type="search" id="ledgerSearch" placeholder="Item, Party naam ya bill note khojein..." />
+            </div>
+            <div class="filter-group">
+              <select id="ledgerTypeFilter">
+                <option value="ALL">Sabhi (Aaya + Bika)</option>
+                <option value="IN">Sirf Maal Aaya</option>
+                <option value="OUT">Sirf Maal Bika</option>
+              </select>
+              <select id="ledgerItemFilter">
+                <option value="ALL">Sabhi Items</option>
+              </select>
+              <input type="date" id="ledgerFromDate" title="From Date" />
+              <input type="date" id="ledgerToDate" title="To Date" />
+              <button class="btn btn-ghost btn-sm" id="btnClearLedgerFilters" type="button">Reset</button>
+            </div>
+          </div>
+
+          <div class="ledger-summary-strip" id="ledgerSummaryStrip">
+            <span>Entries: <strong id="lsCount">0</strong></span>
+            <span class="text-in">Total Aaya: <strong id="lsInQty">0</strong> (<span id="lsInAmt">₹0</span>)</span>
+            <span class="text-out">Total Bika: <strong id="lsOutQty">0</strong> (<span id="lsOutAmt">₹0</span>)</span>
+          </div>
+
+          <!-- Desktop Ledger Table -->
+          <div class="table-card desktop-only">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Item</th>
+                  <th class="num">Quantity</th>
+                  <th class="num">Rate &amp; Total</th>
+                  <th class="num">Stock Balance</th>
+                  <th>Party / Note</th>
+                  <th class="actions-col">Undo</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Ledger Cards -->
+          <div class="mobile-cards-list mobile-only" id="ledgerCardsList"></div>
+
+          <div class="empty-state hidden" id="ledgerEmptyState">
+            <div class="empty-icon">📒</div>
+            <h3>Koi Entry Nahi Mili</h3>
+            <p>Filters clear karein ya "+ Maal Aaya" / "− Maal Bika" button se entry darj karein.</p>
+          </div>
+        </section>
+
+        <!-- PAGE 4: REPORTS -->
+        <section class="page-view" id="page-report" aria-label="Period Reports">
+          <div class="page-title-bar">
+            <h2 class="page-title" data-i18n="pageReportTitle">Kitna Aaya vs Bika Report</h2>
+          </div>
+
+          <div class="toolbar">
+            <div class="period-pills" role="group" aria-label="Report Period">
+              <button class="period-btn active" data-period="today" type="button">Aaj</button>
+              <button class="period-btn" data-period="7days" type="button">7 Din</button>
+              <button class="period-btn" data-period="month" type="button">Is Mahine</button>
+              <button class="period-btn" data-period="all" type="button">All Time</button>
+            </div>
+            <div class="filter-group">
+              <button class="btn btn-ghost btn-sm" id="btnReportCsv" type="button">⬇ Export CSV</button>
+              <button class="btn btn-ghost btn-sm" id="btnReportPrint" type="button">🖨 Print</button>
+            </div>
+          </div>
+
+          <!-- Desktop Report Table -->
+          <div class="table-card desktop-only">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Item Name</th>
+                  <th>Godown Jagah</th>
+                  <th class="num">Period Maal Aaya</th>
+                  <th class="num">Period Maal Bika</th>
+                  <th class="num">Kharid (₹)</th>
+                  <th class="num">Bikri (₹)</th>
+                  <th class="num">Abhi Godown Mein</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="reportTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Report Cards -->
+          <div class="mobile-cards-list mobile-only" id="reportCardsList"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile 4-Tab Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" aria-label="Bottom Navigation">
+      <button class="bottom-nav-item active" data-nav="home" type="button">
+        <span class="bnav-icon">🏠</span>
+        <span class="bnav-label" data-i18n="navHome">Home</span>
+      </button>
+      <button class="bottom-nav-item" data-nav="stock" type="button">
+        <span class="bnav-icon">📦</span>
+        <span class="bnav-label" data-i18n="navStock">Stock</span>
+      </button>
+      <button class="bottom-nav-item" data-nav="ledger" type="button">
+        <span class="bnav-icon">📒</span>
+        <span class="bnav-label" data-i18n="navLedger">Hisaab</span>
+      </button>
+      <button class="bottom-nav-item" data-nav="report" type="button">
+        <span class="bnav-icon">📊</span>
+        <span class="bnav-label" data-i18n="navReport">Reports</span>
+      </button>
     </nav>
   </div>
 
-  <!-- MODAL: STOCK IN / OUT -->
-  <div class="modal-backdrop hidden" id="txnModal" role="dialog" aria-modal="true" aria-labelledby="txnModalTitle">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="txnModalTitle">Stock Entry</h2>
-        <button class="modal-close" data-close="txnModal" type="button" aria-label="Close">✕</button>
-      </div>
-      <form id="txnForm" class="modal-body">
+  <!-- DEDICATED FULL-SCREEN PAGE: STOCK IN / OUT -->
+  <section class="fullscreen-page hidden" id="txnPage" role="dialog" aria-modal="true" aria-labelledby="txnModalTitle">
+    <header class="subpage-header">
+      <button class="back-btn" id="btnCloseTxnPage" type="button" aria-label="Back">←</button>
+      <h2 id="txnModalTitle">Stock Entry</h2>
+    </header>
+    <div class="subpage-body">
+      <form id="txnForm" class="subpage-card">
         <div class="type-switch" role="group" aria-label="Transaction Type">
           <button type="button" class="type-btn active-in" id="switchIn">+ Maal Aaya (Stock In)</button>
           <button type="button" class="type-btn" id="switchOut">− Maal Bika (Stock Out)</button>
@@ -387,22 +446,22 @@
 
         <div class="form-error hidden" id="txnError"></div>
 
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close="txnModal">Cancel</button>
+        <div class="subpage-actions">
+          <button type="button" class="btn btn-ghost" data-close-page="txnPage">Cancel</button>
           <button type="submit" class="btn btn-in" id="txnSubmitBtn">Save Entry</button>
         </div>
       </form>
     </div>
-  </div>
+  </section>
 
-  <!-- MODAL: ADD / EDIT ITEM -->
-  <div class="modal-backdrop hidden" id="itemModal" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
-    <div class="modal">
-      <div class="modal-header">
-        <h2 id="itemModalTitle">Naya Item Add Karein</h2>
-        <button class="modal-close" data-close="itemModal" type="button" aria-label="Close">✕</button>
-      </div>
-      <form id="itemForm" class="modal-body">
+  <!-- DEDICATED FULL-SCREEN PAGE: ADD / EDIT ITEM -->
+  <section class="fullscreen-page hidden" id="itemPage" role="dialog" aria-modal="true" aria-labelledby="itemModalTitle">
+    <header class="subpage-header">
+      <button class="back-btn" id="btnCloseItemPage" type="button" aria-label="Back">←</button>
+      <h2 id="itemModalTitle">Naya Item Add Karein</h2>
+    </header>
+    <div class="subpage-body">
+      <form id="itemForm" class="subpage-card">
         <input type="hidden" id="editItemId" />
         <div class="form-group">
           <label for="itemName">Item Ka Naam *</label>
@@ -428,8 +487,8 @@
             <label for="itemCategory">Category</label>
             <input type="text" id="itemCategory" list="categorySuggestions" placeholder="e.g. Ration, Hardware, Cloth" />
             <datalist id="categorySuggestions">
-              <option value="Ration & Grains"></option>
-              <option value="Oil & Ghee"></option>
+              <option value="Ration &amp; Grains"></option>
+              <option value="Oil &amp; Ghee"></option>
               <option value="Beverages"></option>
               <option value="Pulses"></option>
               <option value="Hardware"></option>
@@ -474,11 +533,105 @@
 
         <div class="form-error hidden" id="itemError"></div>
 
-        <div class="modal-footer">
-          <button type="button" class="btn btn-ghost" data-close="itemModal">Cancel</button>
+        <div class="subpage-actions">
+          <button type="button" class="btn btn-ghost" data-close-page="itemPage">Cancel</button>
           <button type="submit" class="btn btn-primary" id="itemSubmitBtn">Save Item</button>
         </div>
       </form>
+    </div>
+  </section>
+
+  <!-- MORE DRAWER / BOTTOM SHEET -->
+  <div class="sheet-backdrop hidden" id="moreSheet" role="dialog" aria-modal="true" aria-label="Account and App Menu">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div class="sheet-user-card">
+          <img id="sheetUserAvatar" class="sheet-avatar hidden" alt="User avatar" referrerpolicy="no-referrer" />
+          <div id="sheetUserInitial" class="sheet-initial">G</div>
+          <div class="sheet-user-meta">
+            <div id="sheetUserName" class="sheet-user-name">User</div>
+            <div id="sheetUserEmail" class="sheet-user-email">Google Drive Connected</div>
+          </div>
+        </div>
+        <button class="modal-close" id="btnCloseMoreSheet" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="sheet-sync-pill" id="sheetSyncStatus">☁️ Synced to Google Drive</div>
+
+      <div class="sheet-menu-list">
+        <button class="sheet-item" type="button" id="btnPhoneSync">
+          <span class="sheet-item-icon">📱</span>
+          <span class="sheet-item-text">
+            <strong>Phone Sync</strong>
+            <small>Android &amp; iOS par auto-sync karein</small>
+          </span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnLangToggle">
+          <span class="sheet-item-icon">🌐</span>
+          <span class="sheet-item-text">
+            <strong>Language Switch</strong>
+            <small id="sheetLangValue">Hinglish (tap for English)</small>
+          </span>
+        </button>
+
+        <button class="sheet-item hidden" type="button" id="btnInstallApp">
+          <span class="sheet-item-icon">📲</span>
+          <span class="sheet-item-text">
+            <strong>Install App</strong>
+            <small>Home screen par app install karein</small>
+          </span>
+        </button>
+
+        <div class="sheet-divider"></div>
+
+        <button class="sheet-item" type="button" id="btnLoadDemo">
+          <span class="sheet-item-icon">✨</span>
+          <span class="sheet-item-text"><strong>Load Sample Godown Data</strong></span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnExportStockCsv">
+          <span class="sheet-item-icon">📄</span>
+          <span class="sheet-item-text"><strong>Export Stock Sheet (CSV)</strong></span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnExportLedgerCsv">
+          <span class="sheet-item-icon">📑</span>
+          <span class="sheet-item-text"><strong>Export Full Ledger (CSV)</strong></span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnBackupJson">
+          <span class="sheet-item-icon">💾</span>
+          <span class="sheet-item-text"><strong>Download Backup (JSON)</strong></span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnRestoreJson">
+          <span class="sheet-item-icon">📥</span>
+          <span class="sheet-item-text"><strong>Restore Backup (JSON)</strong></span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnPrintStock">
+          <span class="sheet-item-icon">🖨️</span>
+          <span class="sheet-item-text"><strong>Print Report</strong></span>
+        </button>
+
+        <button class="sheet-item sheet-danger" type="button" id="btnResetAll">
+          <span class="sheet-item-icon">🗑️</span>
+          <span class="sheet-item-text"><strong>Clear All Data</strong></span>
+        </button>
+
+        <div class="sheet-divider"></div>
+
+        <button class="sheet-item sheet-logout" type="button" id="btnLogout">
+          <span class="sheet-item-icon">🚪</span>
+          <span class="sheet-item-text">
+            <strong>Logout</strong>
+            <small>Google account se sign out karein</small>
+          </span>
+        </button>
+      </div>
+      <input type="file" id="restoreFileInput" accept=".json,application/json" hidden />
     </div>
   </div>
 
@@ -525,7 +678,7 @@
         <div class="sync-section">
           <h4>3. App Ko Home Screen Par Install Karein</h4>
           <ul class="sync-steps">
-            <li><strong>Android (Chrome):</strong> Upar <strong>📲 Install App</strong> dabaye ya <strong>⋮ Menu → Install app / Add to Home screen</strong> chunein.</li>
+            <li><strong>Android (Chrome):</strong> More menu → <strong>📲 Install App</strong> dabaye ya <strong>⋮ Menu → Install app</strong> chunein.</li>
             <li><strong>iPhone / iPad (Safari):</strong> Niche <strong>Share (□↑) → Add to Home Screen</strong> dabaye.</li>
           </ul>
         </div>
