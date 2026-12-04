@@ -1,8 +1,10 @@
-const CACHE_NAME = 'godown-hisaab-v3';
+const CACHE_NAME = 'godown-hisaab-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/styles.css',
+  '/inventory-core.js',
+  '/drive-sync.js',
   '/app.js',
   '/manifest.json',
   '/icon-192.png',
@@ -28,8 +30,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') {
-    return; // Always live network for API & SSE sync
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    event.request.method !== 'GET'
+  ) {
+    return; // Never intercept Google OAuth/Drive APIs or /api/config
   }
   event.respondWith(
     fetch(event.request)

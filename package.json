@@ -1,14 +1,11 @@
 {
   "name": "godown-inventory-app",
   "version": "1.0.0",
-  "description": "Godown & Shop Inventory Manager - Track Maal Aaya (Stock In), Maal Bika (Stock Out), and Live Godown Stock",
+  "description": "Godown Hisaab - Bring Your Own Google Drive (BYOD) Live Inventory PWA",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/api.test.js"
   },
-  "license": "MIT",
-  "dependencies": {
-    "firebase-admin": "^14.5.1"
-  }
+  "license": "MIT"
 }

@@ -990,64 +990,75 @@ body {
   color: var(--text-muted);
 }
 
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+.byod-highlights {
   background: var(--surface-alt);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 4px;
+  border-radius: 12px;
+  padding: 12px 14px;
   margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.auth-tab {
-  border: none;
-  background: transparent;
-  padding: 9px 10px;
-  border-radius: 7px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-family: inherit;
+.byod-item {
+  font-size: 0.82rem;
+  color: var(--text);
+  line-height: 1.45;
 }
 
-.auth-tab.active {
-  background: #0f172a;
-  color: #fff;
+.byod-item code {
+  background: #e2e8f0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.77rem;
 }
 
-.auth-form .form-error {
+.config-notice {
+  background: var(--out-bg);
+  border: 1px solid var(--out-border);
+  color: #9a3412;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 0.82rem;
   margin-bottom: 12px;
 }
 
-.password-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
+.auth-card .form-error {
+  margin-bottom: 12px;
 }
 
-.password-wrap input {
-  padding-right: 42px;
-}
-
-.btn-eye {
-  position: absolute;
-  right: 6px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 4px 6px;
-  color: var(--text-muted);
-}
-
-.auth-submit {
+.btn-google {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  padding: 11px 16px;
-  font-size: 0.95rem;
+  gap: 10px;
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 0.96rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+}
+
+.btn-google:hover {
+  background: #f8fafc;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.btn-google:active {
+  transform: scale(0.99);
+}
+
+.btn-google:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .auth-footer {
@@ -1061,7 +1072,7 @@ body {
   text-align: center;
 }
 
-/* Header Shop Badge & Install / Logout */
+/* Header Drive Status, User Chip & Install / Logout */
 .brand-title-row {
   display: flex;
   align-items: center;
@@ -1069,17 +1080,72 @@ body {
   flex-wrap: wrap;
 }
 
-.shop-badge {
+.drive-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: rgba(56, 189, 248, 0.16);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #bae6fd;
-  padding: 2px 9px;
+  gap: 5px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #a7f3d0;
+  padding: 2px 10px;
   border-radius: 999px;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.drive-status-pill.syncing {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.drive-status-pill.error {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(252, 165, 165, 0.55);
+  color: #fecaca;
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 4px 10px 4px 5px;
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 600;
+  max-width: 190px;
+}
+
+.user-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.user-initial {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btn-install {

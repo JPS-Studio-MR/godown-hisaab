@@ -1,4 +1,29 @@
 (() => {
+  const {
+    addItemToState,
+    updateItemInState,
+    deleteItemFromState,
+    recordTransactionInState,
+    deleteTransactionFromState,
+    sanitizeImportPayload,
+    createDemoData,
+    normalizeState,
+  } = window.InventoryCore;
+
+  const {
+    GOOGLE_SCOPES,
+    DriveAuthError,
+    fetchGoogleUserProfile,
+    findAppDataFile,
+    downloadAppDataFile,
+    loadOrCreateAppData,
+    updateAppDataFile,
+    createSyncQueue,
+  } = window.DriveSync;
+
+  const SESSION_STORAGE_KEY = 'godown_byod_session_v1';
+  const CACHE_PREFIX = 'godown_byod_cache_v1_';
+
   const I18N = {
     hinglish: {
       subtitle: 'Maal Aaya, Maal Bika aur Live Godown Stock — ek jagah',
@@ -30,18 +55,21 @@
     },
   };
 
-  let state = { items: [], transactions: [] };
+  let state = { items: [], transactions: [], updatedAt: '' };
+  let googleClientId = '';
+  let tokenClient = null;
+  let accessToken = '';
+  let tokenExpiresAt = 0;
   let currentUser = null;
-  let authMode = 'login';
+  let driveFileId = '';
+  let driveModifiedTime = '';
   let deferredInstallPrompt = null;
   let currentLang = localStorage.getItem('godown_lang') || 'hinglish';
   let activeTab = 'stock';
   let reportPeriod = 'today';
   let txnModalType = 'IN';
   let confirmCallback = null;
-  let lastRev = 0;
-  let eventSource = null;
-  const CLIENT_ID = `dev_${Math.random().toString(36).slice(2, 10)}`;
+  let pollTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -78,25 +106,157 @@
     setTimeout(() => el.remove(), 3500);
   }
 
-  async function api(url, options = {}) {
-    const res = await fetch(url, {
-      credentials: 'same-origin',
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-client-id': CLIENT_ID,
-        ...(options.headers || {}),
-      },
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 401 && !url.startsWith('/api/auth/')) {
-        showAuthGate();
-      }
-      throw new Error(data.error || 'Request failed');
-    }
-    return data;
+  // --- Local Cache & Session Helpers ---
+
+  function cacheKeyForUser(user) {
+    const uid = user?.sub || user?.email || 'default';
+    return `${CACHE_PREFIX}${uid}`;
   }
+
+  function saveLocalCache(user, nextState) {
+    if (!user) return;
+    try {
+      localStorage.setItem(cacheKeyForUser(user), JSON.stringify(nextState));
+    } catch {}
+  }
+
+  function readLocalCache(user) {
+    if (!user) return null;
+    try {
+      const raw = localStorage.getItem(cacheKeyForUser(user));
+      return raw ? normalizeState(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession() {
+    if (!currentUser || !accessToken) return;
+    try {
+      localStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({
+          accessToken,
+          expiresAt: tokenExpiresAt,
+          user: currentUser,
+          driveFileId,
+          driveModifiedTime,
+        })
+      );
+    } catch {}
+  }
+
+  function loadStoredSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  function clearStoredSession() {
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {}
+  }
+
+  // --- Drive Sync Status & Queue ---
+
+  function updateDriveStatus(mode, errMsg = '') {
+    const pill = $('headerDriveStatus');
+    const badge = $('syncBadge');
+    const modalStatus = $('modalSyncStatus');
+
+    pill.classList.remove('syncing', 'error');
+    badge.classList.remove('offline');
+
+    if (mode === 'syncing') {
+      pill.textContent = '🔄 Syncing to Google Drive...';
+      pill.classList.add('syncing');
+      badge.textContent = '🔄 Drive Syncing...';
+      if (modalStatus) modalStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
+    } else if (mode === 'error') {
+      pill.textContent = '⚠️ Drive Sync Error (Retry)';
+      pill.classList.add('error');
+      pill.title = errMsg || 'Click to retry Google Drive sync';
+      badge.textContent = '⚠️ Drive Sync Pending';
+      badge.classList.add('offline');
+      if (modalStatus) {
+        modalStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
+      }
+    } else {
+      pill.textContent = '☁️ Synced to Google Drive';
+      pill.title = 'Saara data aapke Google Drive appDataFolder mein saved hai';
+      badge.textContent = '☁️ Synced to Google Drive';
+      if (modalStatus) {
+        modalStatus.textContent = '☁️ Synced (Aapke Google Drive appDataFolder mein safe hai)';
+      }
+    }
+  }
+
+  const syncQueue = createSyncQueue(
+    async (snapshot) => {
+      if (!accessToken || !driveFileId) {
+        throw new DriveAuthError('Google Drive token missing hai.');
+      }
+      const res = await updateAppDataFile(accessToken, driveFileId, snapshot);
+      if (res && res.modifiedTime) {
+        driveModifiedTime = res.modifiedTime;
+        saveSession();
+      }
+    },
+    (status, err) => {
+      if (status === 'syncing') {
+        updateDriveStatus('syncing');
+      } else if (status === 'synced') {
+        updateDriveStatus('synced');
+      } else if (status === 'error') {
+        const msg = err?.message || 'Drive sync failed';
+        updateDriveStatus('error', msg);
+        if (err instanceof DriveAuthError) {
+          showToast('Google session expire ho gayi. Top bar mein Retry dabaye.', true);
+        } else {
+          showToast('Drive sync pending (local saved): ' + msg, true);
+        }
+      }
+    }
+  );
+
+  function commitStateMutation(nextState) {
+    state = normalizeState(nextState);
+    saveLocalCache(currentUser, state);
+    renderAll();
+    syncQueue.enqueue(state).catch(() => {});
+  }
+
+  async function syncFromDriveIfChanged() {
+    if (!currentUser || !accessToken || !driveFileId || syncQueue.isSyncing()) return;
+    try {
+      const remoteMeta = await findAppDataFile(accessToken);
+      if (
+        remoteMeta &&
+        remoteMeta.id === driveFileId &&
+        remoteMeta.modifiedTime &&
+        remoteMeta.modifiedTime !== driveModifiedTime
+      ) {
+        const remoteData = await downloadAppDataFile(accessToken, driveFileId);
+        driveModifiedTime = remoteMeta.modifiedTime;
+        state = normalizeState(remoteData);
+        saveLocalCache(currentUser, state);
+        saveSession();
+        renderAll();
+        showToast('🔄 Google Drive se naya data sync hua!');
+      }
+    } catch (err) {
+      if (err instanceof DriveAuthError) {
+        updateDriveStatus('error', err.message);
+      }
+    }
+  }
+
+  // --- PWA Install Helpers ---
 
   function isStandaloneMode() {
     return (
@@ -126,129 +286,210 @@
     openModal('installModal');
   }
 
-  function setAuthMode(mode) {
-    authMode = mode;
-    const isReg = mode === 'register';
-    $('authTabLogin').classList.toggle('active', !isReg);
-    $('authTabRegister').classList.toggle('active', isReg);
-    $('authShopGroup').classList.toggle('hidden', !isReg);
-    $('authShopName').required = isReg;
-    $('authPassword').setAttribute(
-      'autocomplete',
-      isReg ? 'new-password' : 'current-password'
-    );
-    $('authSubmitBtn').textContent = isReg ? 'Naya Account Banayein' : 'Login Karein';
-    $('authError').classList.add('hidden');
+  // --- Auth & App Shell ---
+
+  function renderUserHeader(user) {
+    const name = user?.name || user?.email || 'User';
+    $('headerUserName').textContent = name;
+    $('headerUserChip').title = user?.email ? `${name} (${user.email})` : name;
+    $('headerUserInitial').textContent = name.trim().charAt(0).toUpperCase() || 'G';
+
+    const avatarEl = $('headerUserAvatar');
+    const initialEl = $('headerUserInitial');
+    if (user?.picture) {
+      avatarEl.src = user.picture;
+      avatarEl.classList.remove('hidden');
+      initialEl.classList.add('hidden');
+      avatarEl.onerror = () => {
+        avatarEl.classList.add('hidden');
+        initialEl.classList.remove('hidden');
+      };
+    } else {
+      avatarEl.classList.add('hidden');
+      initialEl.classList.remove('hidden');
+    }
   }
 
-  function showAuthGate() {
-    currentUser = null;
-    lastRev = 0;
-    if (eventSource) {
-      eventSource.close();
-      eventSource = null;
+  function showAuthGate(errorMsg = '') {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
     }
-    state = { items: [], transactions: [] };
+    currentUser = null;
+    accessToken = '';
+    tokenExpiresAt = 0;
+    driveFileId = '';
+    driveModifiedTime = '';
+    state = { items: [], transactions: [], updatedAt: '' };
+
     $('appShell').classList.add('hidden');
     $('authGate').classList.remove('hidden');
-    $('authError').classList.add('hidden');
-    setAuthMode(authMode);
+    $('authConfigNotice').classList.toggle('hidden', Boolean(googleClientId));
+
+    if (errorMsg) {
+      $('authError').textContent = errorMsg;
+      $('authError').classList.remove('hidden');
+    } else {
+      $('authError').classList.add('hidden');
+    }
     updateInstallButtons();
   }
 
-  async function showAppShell(user) {
+  function enterAppShell(user) {
     currentUser = user;
-    $('headerShopName').textContent = user.shopName || 'My Shop';
-    $('headerShopBadge').title = `${user.shopName} (${user.phone})`;
+    renderUserHeader(user);
     $('authGate').classList.add('hidden');
     $('appShell').classList.remove('hidden');
     updateInstallButtons();
-    await loadState();
-    connectLiveSync();
+    renderAll();
+
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        syncFromDriveIfChanged();
+      }
+    }, 25000);
   }
 
-  async function loadState(fromRemoteSync = false) {
-    const data = await api('/api/state');
-    const nextRev = Number(data.rev || 0);
-    if (fromRemoteSync && nextRev && nextRev === lastRev) {
+  async function completeGoogleLogin(tokenResponse) {
+    const loginBtn = $('btnGoogleLogin');
+    const loginText = $('btnGoogleLoginText');
+    try {
+      accessToken = tokenResponse.access_token;
+      const expiresIn = Number(tokenResponse.expires_in || 3500);
+      tokenExpiresAt = Date.now() + expiresIn * 1000;
+
+      loginText.textContent = 'Google Drive connect ho raha hai...';
+      const profile = await fetchGoogleUserProfile(accessToken);
+
+      // Show cached state immediately if available while fetching Drive file
+      const cached = readLocalCache(profile);
+      if (cached) {
+        state = cached;
+      }
+
+      const driveRes = await loadOrCreateAppData(accessToken);
+      driveFileId = driveRes.fileId;
+      driveModifiedTime = driveRes.modifiedTime;
+      state = normalizeState(driveRes.data);
+
+      saveLocalCache(profile, state);
+      saveSession();
+      enterAppShell(profile);
+      updateDriveStatus('synced');
+
+      showToast(
+        driveRes.created
+          ? `✓ Swagat hai ${profile.name}! Drive mein nayi backup file ban gayi.`
+          : `✓ Swagat hai ${profile.name}! Google Drive se data load ho gaya.`
+      );
+    } catch (err) {
+      showAuthGate(err.message || 'Google Drive se connect nahi ho paya.');
+    } finally {
+      loginBtn.disabled = false;
+      loginText.textContent = 'Continue with Google';
+    }
+  }
+
+  function startGoogleOAuth(promptMode = 'select_account') {
+    $('authError').classList.add('hidden');
+    if (!googleClientId) {
+      $('authConfigNotice').classList.remove('hidden');
+      $('authError').textContent =
+        'GOOGLE_CLIENT_ID configured nahi hai. Server environment mein GOOGLE_CLIENT_ID set karein.';
+      $('authError').classList.remove('hidden');
       return;
     }
-    lastRev = nextRev || lastRev;
-    state = { items: data.items || [], transactions: data.transactions || [] };
-    renderAll();
-    if (fromRemoteSync) {
-      showToast('🔄 Dusre device se live sync hua!');
-    }
-  }
 
-  function updateSyncBadge(online) {
-    const badge = $('syncBadge');
-    const modalStatus = $('modalSyncStatus');
-    if (online) {
-      badge.textContent = '🟢 Live Auto-Sync';
-      badge.classList.remove('offline');
-      if (modalStatus) modalStatus.textContent = '🟢 Connected (Real-time Auto-Sync Chalu Hai)';
-    } else {
-      badge.textContent = '🟡 Reconnecting...';
-      badge.classList.add('offline');
-      if (modalStatus) modalStatus.textContent = '🟡 Reconnecting to server...';
+    if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+      $('authError').textContent =
+        'Google Sign-In script load ho rahi hai ya internet offline hai. 2 second baad dubara try karein.';
+      $('authError').classList.remove('hidden');
+      return;
     }
-  }
 
-  function connectLiveSync() {
-    if (typeof EventSource === 'undefined') return;
-    if (eventSource) {
-      eventSource.close();
-    }
-    eventSource = new EventSource('/api/events');
-    eventSource.addEventListener('connected', (e) => {
-      updateSyncBadge(true);
-      try {
-        const info = JSON.parse(e.data || '{}');
-        if (info.rev && lastRev && info.rev !== lastRev) {
-          loadState(true).catch(() => {});
-        }
-      } catch {}
-    });
-    eventSource.addEventListener('sync', (e) => {
-      try {
-        const info = JSON.parse(e.data || '{}');
-        if (info.sourceClientId && info.sourceClientId === CLIENT_ID) {
-          if (info.rev) lastRev = info.rev;
+    const loginBtn = $('btnGoogleLogin');
+    const loginText = $('btnGoogleLoginText');
+    loginBtn.disabled = true;
+    loginText.textContent = 'Google account khul raha hai...';
+
+    tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: googleClientId,
+      scope: GOOGLE_SCOPES,
+      callback: (resp) => {
+        if (resp && resp.error) {
+          loginBtn.disabled = false;
+          loginText.textContent = 'Continue with Google';
+          showAuthGate(`Google login cancel ya fail hua: ${resp.error}`);
           return;
         }
-      } catch {}
-      loadState(true).catch(() => {});
+        if (resp && resp.access_token) {
+          completeGoogleLogin(resp);
+        } else {
+          loginBtn.disabled = false;
+          loginText.textContent = 'Continue with Google';
+        }
+      },
+      error_callback: () => {
+        loginBtn.disabled = false;
+        loginText.textContent = 'Continue with Google';
+        showAuthGate('Google popup block ho gaya ya band ho gaya. Kripya dubara try karein.');
+      },
     });
-    eventSource.onerror = () => {
-      updateSyncBadge(false);
-    };
+
+    tokenClient.requestAccessToken({ prompt: promptMode });
   }
 
-  async function openPhoneSyncModal() {
-    openModal('syncModal');
-    const listEl = $('lanUrlList');
-    listEl.innerHTML = '<div class="field-hint">Wi-Fi links check ho rahe hain...</div>';
+  async function restoreSessionOnBoot() {
     try {
-      const info = await api('/api/network');
-      const urls = info.urls && info.urls.length ? info.urls : [window.location.origin];
-      listEl.innerHTML = urls
-        .map(
-          (u) => `
-          <div class="lan-url-item">
-            <code>${esc(u)}</code>
-            <button type="button" class="btn btn-sm btn-primary" data-copy-url="${esc(u)}">Copy</button>
-          </div>`
-        )
-        .join('');
+      const res = await fetch('/api/config', { cache: 'no-store' });
+      const cfg = await res.json().catch(() => ({}));
+      googleClientId = String(cfg.googleClientId || '').trim();
     } catch {
-      listEl.innerHTML = `
-        <div class="lan-url-item">
-          <code>${esc(window.location.origin)}</code>
-          <button type="button" class="btn btn-sm btn-primary" data-copy-url="${esc(window.location.origin)}">Copy</button>
-        </div>`;
+      googleClientId = '';
     }
+
+    const stored = loadStoredSession();
+    if (
+      stored &&
+      stored.accessToken &&
+      stored.user &&
+      Number(stored.expiresAt || 0) > Date.now() + 60000
+    ) {
+      accessToken = stored.accessToken;
+      tokenExpiresAt = Number(stored.expiresAt);
+      driveFileId = stored.driveFileId || '';
+      driveModifiedTime = stored.driveModifiedTime || '';
+
+      const cached = readLocalCache(stored.user);
+      if (cached) state = cached;
+      enterAppShell(stored.user);
+      updateDriveStatus('syncing');
+
+      try {
+        const driveRes = await loadOrCreateAppData(accessToken);
+        driveFileId = driveRes.fileId;
+        driveModifiedTime = driveRes.modifiedTime;
+        state = normalizeState(driveRes.data);
+        saveLocalCache(stored.user, state);
+        saveSession();
+        renderAll();
+        updateDriveStatus('synced');
+      } catch (err) {
+        if (err instanceof DriveAuthError) {
+          clearStoredSession();
+          showAuthGate('Google session expire ho gayi hai. Kripya dubara Continue with Google karein.');
+        } else {
+          updateDriveStatus('error', err.message);
+        }
+      }
+      return;
+    }
+
+    showAuthGate();
   }
+
+  // --- UI Rendering ---
 
   function applyLanguage() {
     const dict = I18N[currentLang] || I18N.hinglish;
@@ -275,7 +516,7 @@
     let totalQty = 0;
     let totalBuyVal = 0;
     let totalSellVal = 0;
-    let lowItems = [];
+    const lowItems = [];
     let zeroCount = 0;
 
     for (const it of state.items) {
@@ -319,7 +560,6 @@
       $('kpiLowMeta').textContent = 'Sab maal stock mein hai';
     }
 
-    // Low stock banner
     const banner = $('lowStockBanner');
     if (lowItems.length === 0) {
       banner.classList.add('hidden');
@@ -371,7 +611,7 @@
     const statusFilter = $('stockStatusFilter').value;
     const sortMode = $('stockSort').value;
 
-    let list = state.items.filter((it) => {
+    const list = state.items.filter((it) => {
       if (catFilter !== 'ALL' && it.category !== catFilter) return false;
       const isZero = it.stock <= 0;
       const isLow = it.stock <= it.minStock;
@@ -390,7 +630,6 @@
       if (sortMode === 'stockDesc') return b.stock - a.stock;
       if (sortMode === 'valueDesc')
         return b.stock * b.buyPrice - a.stock * a.buyPrice;
-      // lowFirst: out of stock first, then low stock ratio, then name
       const aLow = a.stock <= a.minStock ? (a.stock <= 0 ? 0 : 1) : 2;
       const bLow = b.stock <= b.minStock ? (b.stock <= 0 ? 0 : 1) : 2;
       if (aLow !== bLow) return aLow - bLow;
@@ -724,10 +963,6 @@
       )
       .join('');
 
-    if (preselectItemId && state.items.some((i) => i.id === preselectItemId)) {
-      select.value = preselectItemId;
-    }
-
     $('txnForm').reset();
     if (preselectItemId && state.items.some((i) => i.id === preselectItemId)) {
       select.value = preselectItemId;
@@ -777,6 +1012,31 @@
     $('confirmMessage').textContent = message;
     confirmCallback = onOk;
     openModal('confirmModal');
+  }
+
+  async function openPhoneSyncModal() {
+    openModal('syncModal');
+    const listEl = $('lanUrlList');
+    listEl.innerHTML = `
+      <div class="lan-url-item">
+        <code>${esc(window.location.origin)}</code>
+        <button type="button" class="btn btn-sm btn-primary" data-copy-url="${esc(window.location.origin)}">Copy</button>
+      </div>`;
+    try {
+      const res = await fetch('/api/network');
+      const info = await res.json();
+      if (info.urls && info.urls.length) {
+        listEl.innerHTML = info.urls
+          .map(
+            (u) => `
+            <div class="lan-url-item">
+              <code>${esc(u)}</code>
+              <button type="button" class="btn btn-sm btn-primary" data-copy-url="${esc(u)}">Copy</button>
+            </div>`
+          )
+          .join('');
+      }
+    } catch {}
   }
 
   function downloadFile(filename, content, mimeType) {
@@ -870,49 +1130,34 @@
 
   // Event Wiring
   function bindEvents() {
-    // Auth events
-    $('authTabLogin').addEventListener('click', () => setAuthMode('login'));
-    $('authTabRegister').addEventListener('click', () => setAuthMode('register'));
-    $('btnTogglePass').addEventListener('click', () => {
-      const inp = $('authPassword');
-      inp.type = inp.type === 'password' ? 'text' : 'password';
-    });
+    $('btnGoogleLogin').addEventListener('click', () => startGoogleOAuth('select_account'));
 
-    $('authForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      $('authError').classList.add('hidden');
-      const submitBtn = $('authSubmitBtn');
-      submitBtn.disabled = true;
-      try {
-        const endpoint =
-          authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
-        const payload = {
-          phone: $('authPhone').value.trim(),
-          password: $('authPassword').value,
-        };
-        if (authMode === 'register') {
-          payload.shopName = $('authShopName').value.trim();
+    $('headerDriveStatus').addEventListener('click', () => {
+      if ($('headerDriveStatus').classList.contains('error')) {
+        if (!accessToken || Date.now() > tokenExpiresAt - 30000) {
+          startGoogleOAuth('');
+        } else {
+          syncQueue.enqueue(state).catch(() => {});
         }
-        const res = await api(endpoint, {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        $('authForm').reset();
-        await showAppShell(res.user);
-        showToast(`✓ Swagat hai, ${res.user.shopName}!`);
-      } catch (err) {
-        $('authError').textContent = err.message;
-        $('authError').classList.remove('hidden');
-      } finally {
-        submitBtn.disabled = false;
+      } else {
+        syncFromDriveIfChanged();
       }
     });
 
-    $('btnLogout').addEventListener('click', async () => {
-      try {
-        await api('/api/auth/logout', { method: 'POST' });
-      } catch {}
+    $('btnLogout').addEventListener('click', () => {
+      const tokenToRevoke = accessToken;
+      clearStoredSession();
       showAuthGate();
+      if (
+        tokenToRevoke &&
+        window.google &&
+        window.google.accounts &&
+        window.google.accounts.oauth2
+      ) {
+        try {
+          window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
+        } catch {}
+      }
       showToast('Logout ho gaya.');
     });
 
@@ -928,14 +1173,9 @@
     $('btnPhoneSync').addEventListener('click', openPhoneSyncModal);
     $('btnEmptyAddItem').addEventListener('click', () => openItemModal());
 
-    const seedHandler = async () => {
-      try {
-        state = await api('/api/seed', { method: 'POST' });
-        renderAll();
-        showToast('Sample godown data load ho gaya!');
-      } catch (err) {
-        showToast(err.message, true);
-      }
+    const seedHandler = () => {
+      commitStateMutation(createDemoData());
+      showToast('Sample godown data load ho gaya!');
     };
     $('btnEmptyLoadDemo').addEventListener('click', seedHandler);
     $('btnLoadDemo').addEventListener('click', () => {
@@ -999,12 +1239,9 @@
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
-        state = await api('/api/import', {
-          method: 'POST',
-          body: JSON.stringify(parsed),
-        });
-        renderAll();
-        showToast('Backup restore ho gaya!');
+        const nextState = sanitizeImportPayload(parsed);
+        commitStateMutation(nextState);
+        showToast('Backup restore ho gaya aur Google Drive mein sync ho raha hai!');
       } catch (err) {
         showToast('Backup restore fail: ' + err.message, true);
       } finally {
@@ -1016,9 +1253,8 @@
       askConfirm(
         'Sabhi Data Clear Karein?',
         'Saare items aur hisaab delete ho jayenge. Pehle JSON backup lena achha rahega!',
-        async () => {
-          state = await api('/api/reset', { method: 'POST' });
-          renderAll();
+        () => {
+          commitStateMutation({ items: [], transactions: [], updatedAt: new Date().toISOString() });
           showToast('Saara data clear ho gaya.');
         }
       );
@@ -1076,7 +1312,7 @@
       });
     });
 
-    // Delegated clicks for tables & low-stock chips
+    // Delegated clicks
     document.body.addEventListener('click', (e) => {
       const copyBtn = e.target.closest('[data-copy-url]');
       if (copyBtn) {
@@ -1132,9 +1368,9 @@
         askConfirm(
           'Item Delete Karein?',
           `"${item.name}" aur iski saari entries delete ho jayengi. Kya aap pakka delete karna chahte hain?`,
-          async () => {
-            await api(`/api/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
-            await loadState();
+          () => {
+            const res = deleteItemFromState(state, item.id);
+            commitStateMutation(res.state);
             showToast(`"${item.name}" delete ho gaya.`);
           }
         );
@@ -1150,12 +1386,10 @@
           `"${txn.itemName}" ki ${txn.type === 'IN' ? '+' : '−'}${fmtNum(txn.qty)} ${
             txn.unit
           } entry hatakar stock wapas adjust ho jayega.`,
-          async () => {
+          () => {
             try {
-              await api(`/api/transactions/${encodeURIComponent(txn.id)}`, {
-                method: 'DELETE',
-              });
-              await loadState();
+              const res = deleteTransactionFromState(state, txn.id);
+              commitStateMutation(res.state);
               showToast('Entry undo ho gayi aur stock update ho gaya!');
             } catch (err) {
               showToast(err.message, true);
@@ -1165,7 +1399,7 @@
       }
     });
 
-    // Modal backdrop click & Escape key
+    // Modal backdrop & Escape
     document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) backdrop.classList.add('hidden');
@@ -1179,7 +1413,6 @@
       }
     });
 
-    // Confirm OK
     $('confirmOkBtn').addEventListener('click', async () => {
       closeModal('confirmModal');
       if (typeof confirmCallback === 'function') {
@@ -1189,7 +1422,7 @@
       }
     });
 
-    // Txn modal controls
+    // Txn modal
     $('switchIn').addEventListener('click', () => setTxnType('IN'));
     $('switchOut').addEventListener('click', () => setTxnType('OUT'));
     $('txnItem').addEventListener('change', () => {
@@ -1202,7 +1435,7 @@
       updateTxnPreview();
     });
 
-    $('txnForm').addEventListener('submit', async (e) => {
+    $('txnForm').addEventListener('submit', (e) => {
       e.preventDefault();
       $('txnError').classList.add('hidden');
       try {
@@ -1215,12 +1448,9 @@
           party: $('txnParty').value.trim(),
           note: $('txnNote').value.trim(),
         };
-        const res = await api('/api/transactions', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        const res = recordTransactionInState(state, payload);
         closeModal('txnModal');
-        await loadState();
+        commitStateMutation(res.state);
         const verb = txnModalType === 'IN' ? 'godown mein add hua' : 'bik gaya';
         showToast(
           `✓ ${fmtNum(res.transaction.qty)} ${res.transaction.unit} ${res.transaction.itemName} ${verb}!`
@@ -1231,8 +1461,8 @@
       }
     });
 
-    // Item modal submit
-    $('itemForm').addEventListener('submit', async (e) => {
+    // Item modal
+    $('itemForm').addEventListener('submit', (e) => {
       e.preventDefault();
       $('itemError').classList.add('hidden');
       const editId = $('editItemId').value;
@@ -1252,20 +1482,15 @@
 
       try {
         if (editId) {
-          await api(`/api/items/${encodeURIComponent(editId)}`, {
-            method: 'PUT',
-            body: JSON.stringify(payload),
-          });
+          const res = updateItemInState(state, editId, payload);
+          commitStateMutation(res.state);
           showToast(`✓ "${payload.name}" update ho gaya!`);
         } else {
-          await api('/api/items', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-          });
+          const res = addItemToState(state, payload);
+          commitStateMutation(res.state);
           showToast(`✓ "${payload.name}" add ho gaya!`);
         }
         closeModal('itemModal');
-        await loadState();
       } catch (err) {
         $('itemError').textContent = err.message;
         $('itemError').classList.remove('hidden');
@@ -1285,36 +1510,19 @@
     showToast('✓ Godown Hisaab app install ho gaya!');
   });
 
-  bindEvents();
-  updateInstallButtons();
-
-  api('/api/auth/me')
-    .then((res) => {
-      if (res && res.user) {
-        return showAppShell(res.user);
-      }
-      showAuthGate();
-    })
-    .catch((err) => {
-      showAuthGate();
-      updateSyncBadge(false);
-      showToast('Server se connect nahi ho paya: ' + err.message, true);
-    });
-
-  // Instant sync when waking phone / switching back to app on Android or iOS
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && currentUser) {
-      loadState(true).catch(() => {});
-      if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
-        connectLiveSync();
-      }
+    if (document.visibilityState === 'visible') {
+      syncFromDriveIfChanged();
     }
   });
 
-  // Register PWA Service Worker for Android & iOS Home Screen install
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     });
   }
+
+  bindEvents();
+  updateInstallButtons();
+  restoreSessionOnBoot();
 })();
