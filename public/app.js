@@ -481,16 +481,18 @@
   }
 
   function saveSession() {
-    if (!currentUser || !accessToken) return;
+    if (!currentUser) return;
     try {
       localStorage.setItem(
         SESSION_STORAGE_KEY,
         JSON.stringify({
-          accessToken,
-          expiresAt: tokenExpiresAt,
+          isLoggedIn: true,
+          userProfile: currentUser,
           user: currentUser,
-          driveFileId,
-          driveModifiedTime,
+          accessToken: accessToken || '',
+          expiresAt: Number(tokenExpiresAt || 0),
+          driveFileId: driveFileId || '',
+          driveModifiedTime: driveModifiedTime || '',
         })
       );
     } catch {}
@@ -537,8 +539,17 @@
         return accessToken;
       }
 
-      // GIS fallback: attempt silent prompt='' refresh if script is loaded
-      if (window.google?.accounts?.oauth2 && googleClientId) {
+      // GIS fallback: wait briefly if GSI script is still loading, then attempt silent prompt='' refresh with login_hint
+      const waitForGsi = async (maxWaitMs = 3500) => {
+        const start = Date.now();
+        while (!window.google?.accounts?.oauth2 && Date.now() - start < maxWaitMs) {
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        return Boolean(window.google?.accounts?.oauth2);
+      };
+
+      const gsiReady = googleClientId ? await waitForGsi() : false;
+      if (gsiReady && googleClientId) {
         return new Promise((resolve, reject) => {
           const client = window.google.accounts.oauth2.initTokenClient({
             client_id: googleClientId,
@@ -550,22 +561,25 @@
                 saveSession();
                 resolve(accessToken);
               } else {
-                const err = new DriveAuthError('Google Drive session expire ho gayi hai.', 401);
+                const err = new DriveAuthError('Google Drive sync reconnect zaroori hai.', 401);
                 err.revoked = true;
                 reject(err);
               }
             },
             error_callback: () => {
-              const err = new DriveAuthError('Google Drive session expire ho gayi hai.', 401);
+              const err = new DriveAuthError('Google Drive sync reconnect zaroori hai.', 401);
               err.revoked = true;
               reject(err);
             },
           });
-          client.requestAccessToken({ prompt: '' });
+          client.requestAccessToken({
+            prompt: '',
+            login_hint: currentUser?.email || '',
+          });
         });
       }
 
-      const err = new DriveAuthError('Google Drive session expire ho gayi hai.', 401);
+      const err = new DriveAuthError('Google Drive sync reconnect zaroori hai.', 401);
       err.revoked = true;
       throw err;
     })();
@@ -579,7 +593,7 @@
 
   async function ensureFreshToken() {
     if (!accessToken || Date.now() > Number(tokenExpiresAt || 0) - 120000) {
-      if (offlineAuthEnabled || hasRefreshToken) {
+      if (offlineAuthEnabled || hasRefreshToken || Boolean(currentUser)) {
         await refreshAccessTokenSilently();
       }
     }
@@ -835,20 +849,24 @@
   }
 
   function enterAppShell(user) {
+    const alreadyOpen = !$('appShell').classList.contains('hidden');
     currentUser = user;
     renderUserProfile(user);
     $('authGate').classList.add('hidden');
     $('appShell').classList.remove('hidden');
     updateInstallButtons();
-    navigateTo(activePage || 'home');
+    if (!alreadyOpen) {
+      navigateTo(activePage || 'home');
+    }
     renderAll();
 
-    if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        syncFromDriveIfChanged();
-      }
-    }, 25000);
+    if (!pollTimer) {
+      pollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          syncFromDriveIfChanged();
+        }
+      }, 25000);
+    }
 
     try {
       if (!localStorage.getItem(DEMO_SEEN_KEY)) {
@@ -888,27 +906,45 @@
   async function completeGoogleLogin(tokenResponse) {
     const loginBtn = $('btnGoogleLogin');
     const loginText = $('btnGoogleLoginText');
+    const alreadyInApp = Boolean(currentUser);
     try {
       accessToken = tokenResponse.access_token;
       const expiresIn = Number(tokenResponse.expires_in || 3500);
       tokenExpiresAt = Date.now() + expiresIn * 1000;
 
-      loginText.textContent = 'Google Drive connect ho raha hai...';
+      if (!alreadyInApp) {
+        loginText.textContent = 'Google Drive connect ho raha hai...';
+      }
       const profile = await fetchGoogleUserProfile(accessToken);
       await initializeDriveAfterAuth(profile);
 
-      showToast(`✓ Swagat hai ${profile.name}! Google Drive auto-sync active hai.`);
+      showToast(
+        alreadyInApp
+          ? '✓ Google Drive dobara connect aur sync ho gaya!'
+          : `✓ Swagat hai ${profile.name}! Google Drive auto-sync active hai.`
+      );
     } catch (err) {
-      showAuthGate(err.message || 'Google Drive se connect nahi ho paya.');
+      if (alreadyInApp) {
+        updateDriveStatus('error', err.message || 'Google Drive sync error');
+        showToast(err.message || 'Google Drive reconnect nahi ho paya.', true);
+      } else {
+        showAuthGate(err.message || 'Google Drive se connect nahi ho paya.');
+      }
     } finally {
       loginBtn.disabled = false;
       loginText.textContent = 'Continue with Google';
     }
   }
 
-  function startGoogleOAuth(promptMode = 'select_account') {
+  function startGoogleOAuth(promptMode = 'select_account', loginHint = '') {
+    const alreadyInApp = Boolean(currentUser);
     $('authError').classList.add('hidden');
     if (!googleClientId) {
+      if (alreadyInApp) {
+        updateDriveStatus('error', 'GOOGLE_CLIENT_ID missing');
+        showToast('Server par GOOGLE_CLIENT_ID set nahi hai.', true);
+        return;
+      }
       $('authConfigNotice').classList.remove('hidden');
       $('authError').textContent =
         'GOOGLE_CLIENT_ID configured nahi hai. Server environment mein GOOGLE_CLIENT_ID set karein.';
@@ -926,16 +962,23 @@
     }
 
     if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
-      $('authError').textContent =
-        'Google Sign-In script load ho rahi hai ya internet offline hai. 2 second baad dubara try karein.';
-      $('authError').classList.remove('hidden');
+      const msg = 'Google Sign-In script load ho rahi hai ya internet offline hai. 2 second baad dubara try karein.';
+      if (alreadyInApp) {
+        updateDriveStatus('error', 'Offline / Google script unavailable');
+        showToast(msg, true);
+      } else {
+        $('authError').textContent = msg;
+        $('authError').classList.remove('hidden');
+      }
       return;
     }
 
     const loginBtn = $('btnGoogleLogin');
     const loginText = $('btnGoogleLoginText');
-    loginBtn.disabled = true;
-    loginText.textContent = 'Google account khul raha hai...';
+    if (!alreadyInApp) {
+      loginBtn.disabled = true;
+      loginText.textContent = 'Google account khul raha hai...';
+    }
 
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: googleClientId,
@@ -944,7 +987,12 @@
         if (resp && resp.error) {
           loginBtn.disabled = false;
           loginText.textContent = 'Continue with Google';
-          showAuthGate(`Google login cancel ya fail hua: ${resp.error}`);
+          if (alreadyInApp) {
+            updateDriveStatus('error', 'Tap dot to reconnect Google Drive');
+            showToast('Google Drive reconnect cancel hua — aap offline/local mode mein kaam kar sakte hain.', true);
+          } else {
+            showAuthGate(`Google login cancel ya fail hua: ${resp.error}`);
+          }
           return;
         }
         if (resp && resp.access_token) {
@@ -957,11 +1005,18 @@
       error_callback: () => {
         loginBtn.disabled = false;
         loginText.textContent = 'Continue with Google';
-        showAuthGate('Google popup block ho gaya ya band ho gaya. Kripya dubara try karein.');
+        if (alreadyInApp) {
+          updateDriveStatus('error', 'Popup blocked — tap dot to reconnect');
+          showToast('Popup block hua. Dot par dubara tap karke Google Drive connect karein.', true);
+        } else {
+          showAuthGate('Google popup block ho gaya ya band ho gaya. Kripya dubara try karein.');
+        }
       },
     });
 
-    tokenClient.requestAccessToken({ prompt: promptMode });
+    const reqOpts = { prompt: promptMode };
+    if (loginHint) reqOpts.login_hint = loginHint;
+    tokenClient.requestAccessToken(reqOpts);
   }
 
   async function restoreSessionOnBoot() {
@@ -971,6 +1026,31 @@
       window.history.replaceState({}, '', '/');
     }
 
+    // 1. Check localStorage FIRST: if user has already logged in before, open Home Dashboard IMMEDIATELY!
+    const stored = loadStoredSession();
+    const storedProfile = stored?.userProfile || stored?.user || null;
+    const hasPersistentLogin = Boolean(
+      stored && storedProfile && (stored.isLoggedIn === true || stored.accessToken)
+    );
+
+    if (hasPersistentLogin) {
+      accessToken = stored.accessToken || '';
+      tokenExpiresAt = Number(stored.expiresAt || 0);
+      driveFileId = stored.driveFileId || '';
+      driveModifiedTime = stored.driveModifiedTime || '';
+
+      const cached = readLocalCache(storedProfile);
+      if (cached) state = cached;
+
+      // Migrate older session schema to explicit isLoggedIn + userProfile
+      currentUser = storedProfile;
+      saveSession();
+
+      enterAppShell(storedProfile);
+      updateDriveStatus(navigator.onLine ? 'syncing' : 'offline');
+    }
+
+    // 2. Fetch runtime config in background
     try {
       const res = await fetch('/api/config', { cache: 'no-store' });
       const cfg = await res.json().catch(() => ({}));
@@ -981,6 +1061,7 @@
       googleClientId = '';
     }
 
+    // 3. Server-side offline cookie session check / silent refresh
     if (offlineAuthEnabled) {
       try {
         const sessRes = await fetch('/api/auth/session', { cache: 'no-store' });
@@ -989,71 +1070,56 @@
           accessToken = sess.accessToken;
           tokenExpiresAt = Number(sess.expiresAt || Date.now() + 3000 * 1000);
           hasRefreshToken = Boolean(sess.hasRefreshToken);
-          const stored = loadStoredSession();
-          driveFileId = stored?.driveFileId || '';
-          driveModifiedTime = stored?.driveModifiedTime || '';
+          currentUser = sess.user;
+          saveSession();
 
-          const cached = readLocalCache(sess.user);
-          if (cached) state = cached;
-          enterAppShell(sess.user);
-          updateDriveStatus(navigator.onLine ? 'syncing' : 'offline');
+          if (!hasPersistentLogin) {
+            const cached = readLocalCache(sess.user);
+            if (cached) state = cached;
+            enterAppShell(sess.user);
+          }
 
           if (navigator.onLine) {
             try {
               await initializeDriveAfterAuth(sess.user);
             } catch (err) {
-              if (err instanceof DriveAuthError && err.revoked) {
-                clearStoredSession();
-                showAuthGate(err.message);
-              } else {
-                updateDriveStatus('error', err.message);
-              }
+              updateDriveStatus('error', err.message || 'Drive sync error');
             }
+          } else {
+            updateDriveStatus('offline');
           }
           return;
         }
-        if (sess.revoked) {
-          clearStoredSession();
-          showAuthGate('Google Drive access revoke ho gaya hai. Kripya dubara Continue with Google karein.');
+        if (hasPersistentLogin) {
+          // NEVER force re-login screen if user is already logged in — just show red dot
+          updateDriveStatus(navigator.onLine ? 'error' : 'offline', 'Tap dot to reconnect Google Drive');
           return;
         }
       } catch {
-        // Offline fallback using local cache if available
+        if (hasPersistentLogin) {
+          updateDriveStatus(navigator.onLine ? 'error' : 'offline', 'Offline / slow network');
+          return;
+        }
       }
     }
 
-    const stored = loadStoredSession();
-    if (
-      stored &&
-      stored.accessToken &&
-      stored.user &&
-      (Number(stored.expiresAt || 0) > Date.now() + 60000 || !navigator.onLine)
-    ) {
-      accessToken = stored.accessToken;
-      tokenExpiresAt = Number(stored.expiresAt);
-      driveFileId = stored.driveFileId || '';
-      driveModifiedTime = stored.driveModifiedTime || '';
+    // 4. Persistent localStorage GIS flow — silently renew token in background, NEVER kick user out
+    if (hasPersistentLogin) {
+      if (!navigator.onLine) {
+        updateDriveStatus('offline');
+        return;
+      }
 
-      const cached = readLocalCache(stored.user);
-      if (cached) state = cached;
-      enterAppShell(stored.user);
-      updateDriveStatus(navigator.onLine ? 'syncing' : 'offline');
-
-      if (navigator.onLine) {
-        try {
-          await initializeDriveAfterAuth(stored.user);
-        } catch (err) {
-          if (err instanceof DriveAuthError && err.revoked) {
-            clearStoredSession();
-            showAuthGate('Google session expire ho gayi hai. Kripya dubara Continue with Google karein.');
-          } else {
-            updateDriveStatus('error', err.message);
-          }
-        }
+      try {
+        await ensureFreshToken();
+        await initializeDriveAfterAuth(storedProfile);
+      } catch (err) {
+        updateDriveStatus('error', err.message || 'Tap dot to reconnect Google Drive');
       }
       return;
     }
 
+    // 5. Only first-time visitors (or after explicit Logout) reach the Login screen
     showAuthGate(authErr || '');
   }
 
@@ -2510,10 +2576,10 @@
         return;
       }
       if (currentSyncMode === 'error' || $('headerDriveStatus').classList.contains('error')) {
-        showToast(`⚠️ Sync Error${currentSyncError ? `: ${currentSyncError}` : ''} — retry ho raha hai...`, true);
+        showToast(`⚠️ Sync reconnect ho raha hai...`);
         ensureFreshToken()
-          .then(() => syncQueue.enqueue(state))
-          .catch(() => startGoogleOAuth(''));
+          .then(() => initializeDriveAfterAuth(currentUser))
+          .catch(() => startGoogleOAuth('', currentUser?.email || ''));
         return;
       }
       showToast(timeLabel ? `☁️ Google Drive Synced • ${timeLabel}` : '☁️ Google Drive Synced');

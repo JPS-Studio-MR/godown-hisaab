@@ -340,12 +340,18 @@ function createServer(options = {}) {
 
   function makeSessionCookie(sid, reqOrigin, clear = false) {
     const isHttps = reqOrigin.startsWith('https://');
+    const oneYearMs = 365 * 24 * 60 * 60 * 1000;
+    const maxAgeSec = clear ? 0 : 365 * 24 * 60 * 60;
+    const expiresUtc = clear
+      ? 'Thu, 01 Jan 1970 00:00:00 GMT'
+      : new Date(Date.now() + oneYearMs).toUTCString();
     const parts = [
       `godown_sid=${clear ? '' : encodeURIComponent(sid)}`,
       'HttpOnly',
       'Path=/',
       'SameSite=Lax',
-      `Max-Age=${clear ? 0 : 31536000}`,
+      `Max-Age=${maxAgeSec}`,
+      `Expires=${expiresUtc}`,
     ];
     if (isHttps) parts.push('Secure');
     return parts.join('; ');
@@ -509,13 +515,18 @@ function createServer(options = {}) {
           }
         }
 
-        return sendJson(res, 200, {
-          authenticated: true,
-          user: session.user,
-          accessToken: session.accessToken,
-          expiresAt: session.expiresAt,
-          hasRefreshToken: Boolean(session.refreshToken),
-        });
+        return sendJson(
+          res,
+          200,
+          {
+            authenticated: true,
+            user: session.user,
+            accessToken: session.accessToken,
+            expiresAt: session.expiresAt,
+            hasRefreshToken: Boolean(session.refreshToken),
+          },
+          { 'Set-Cookie': makeSessionCookie(sid, reqOrigin, false) }
+        );
       }
 
       if (pathname === '/api/auth/refresh' && method === 'POST') {

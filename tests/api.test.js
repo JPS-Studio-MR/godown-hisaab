@@ -295,8 +295,13 @@ test('Offline Google OAuth stores encrypted refresh token and silently refreshes
     );
     assert.equal(cbRes.status, 302);
     const setCookies = cbRes.headers.getSetCookie();
-    const sidCookie = setCookies.find((c) => c.startsWith('godown_sid=')).split(';')[0];
-    assert.ok(sidCookie);
+    const fullSidCookie = setCookies.find((c) => c.startsWith('godown_sid='));
+    assert.ok(fullSidCookie);
+    assert.ok(fullSidCookie.includes('Max-Age=31536000'));
+    assert.ok(fullSidCookie.includes('Expires='));
+    assert.ok(fullSidCookie.includes('SameSite=Lax'));
+    assert.ok(fullSidCookie.includes('HttpOnly'));
+    const sidCookie = fullSidCookie.split(';')[0];
 
     // 3. Refresh token is NOT plaintext on disk
     const storedRaw = fs.readFileSync(path.join(tmpDir, 'oauth_sessions.json'), 'utf8');
@@ -440,6 +445,9 @@ test('server serves notices.json with notifications & carouselAds and clean head
     assert.ok(html.includes('id="promoCarouselSection"'));
     assert.ok(html.includes('id="noticesModal"'));
     assert.ok(html.includes('href="/privacy.html"'));
+    assert.ok(!html.includes('appDataFolder'));
+    assert.ok(!html.includes('godown_hisaab_data.json'));
+    assert.ok(!html.includes('Scope:'));
 
     const privRes = await fetch(`${ctx.baseUrl}/privacy.html`);
     assert.equal(privRes.status, 200);
