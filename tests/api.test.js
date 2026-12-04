@@ -421,3 +421,25 @@ test('DriveSync withAutoRefresh retries once on 401 and createDebouncedSync coal
   await new Promise((r) => setTimeout(r, 80));
   assert.deepEqual(synced, [3]);
 });
+
+test('server serves notices.json with notifications & carouselAds and clean header dot/bell UI', async () => {
+  const ctx = await startTestServer();
+  try {
+    const noticesRes = await fetch(`${ctx.baseUrl}/notices.json?t=${Date.now()}`);
+    assert.equal(noticesRes.status, 200);
+    const notices = await noticesRes.json();
+    assert.ok(Array.isArray(notices.notifications) && notices.notifications.length >= 1);
+    assert.ok(Array.isArray(notices.carouselAds) && notices.carouselAds.length >= 2);
+
+    const htmlRes = await fetch(`${ctx.baseUrl}/`);
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.ok(!html.includes('id="headerDriveText"'));
+    assert.ok(html.includes('id="headerDriveDot"'));
+    assert.ok(html.includes('id="btnNotificationBell"'));
+    assert.ok(html.includes('id="promoCarouselSection"'));
+    assert.ok(html.includes('id="noticesModal"'));
+  } finally {
+    await ctx.close();
+  }
+});

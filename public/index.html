@@ -72,9 +72,8 @@
             </svg>
           </div>
           <h1 class="brand-title">Godown Hisaab</h1>
-          <button type="button" class="drive-dot-btn" id="headerDriveStatus" title="Synced to Google Drive" aria-label="Google Drive Sync Status">
+          <button type="button" class="drive-dot-btn" id="headerDriveStatus" title="Google Drive Synced" aria-label="Google Drive Sync Status">
             <span class="drive-dot" id="headerDriveDot"></span>
-            <span class="drive-dot-label" id="headerDriveText">Drive</span>
           </button>
         </div>
 
@@ -82,6 +81,13 @@
           <button type="button" class="lang-pill-btn" id="btnHeaderLangToggle" title="Switch Language (English / Hinglish / हिंदी)" aria-label="Switch Language">
             <span class="lang-pill-globe">🌐</span>
             <span id="headerLangLabel">Hinglish</span>
+          </button>
+          <button type="button" class="bell-btn" id="btnNotificationBell" title="Notifications & Updates" aria-label="Notifications">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span class="bell-unread-dot hidden" id="notifUnreadDot"></span>
           </button>
           <button class="more-menu-btn" id="btnMoreMenu" type="button" aria-label="More options" aria-expanded="false">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -184,6 +190,17 @@
               </button>
             </div>
           </div>
+
+          <!-- Swipeable Ad & Promo Carousel -->
+          <section class="promo-carousel-section hidden" id="promoCarouselSection" aria-label="Announcements and Offers">
+            <div class="promo-carousel-card" id="promoCarouselCard">
+              <button type="button" class="promo-dismiss-btn" id="btnDismissCarousel" title="Hide for this session" aria-label="Dismiss">✕</button>
+              <div class="promo-slides-viewport" id="promoSlidesViewport">
+                <div class="promo-slides-track" id="promoSlidesTrack"></div>
+              </div>
+              <div class="promo-dots" id="carouselDots" role="tablist" aria-label="Carousel Slides"></div>
+            </div>
+          </section>
 
           <!-- Low Stock Alert Banner -->
           <div class="alert-banner hidden" id="lowStockBanner" aria-live="polite">
@@ -859,6 +876,22 @@
           <button type="button" class="btn btn-ghost" id="btnDemoBack" data-i18n="btnBack">Back</button>
           <button type="button" class="btn btn-primary" id="btnDemoNext" data-i18n="btnNext">Next →</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOTIFICATIONS & UPDATES -->
+  <div class="modal-backdrop hidden" id="noticesModal" role="dialog" aria-modal="true" aria-labelledby="noticesModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="noticesModalTitle">🔔 Notifications &amp; Updates</h2>
+        <button class="modal-close" data-close="noticesModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="notices-list" id="noticesList"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="noticesModal">OK</button>
       </div>
     </div>
   </div>

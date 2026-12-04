@@ -1,0 +1,32 @@
+{
+  "notifications": [
+    {
+      "id": "welcome-godown-v2",
+      "title": "Godown Hisaab Upgrades Live! 🎉",
+      "message": "Ab Google Drive Auto-Sync, AI Bill Scan, 3-Language Switch aur Category Reports ready hain. Naye business apps ke liye JPS Studio zaroor dekhein!",
+      "date": "2026-12-04",
+      "actionLabel": "Explore JPS Studio",
+      "actionUrl": "https://github.com/JPS-Studio-MR/jps-studio"
+    }
+  ],
+  "carouselAds": [
+    {
+      "id": "promo-jps-studio",
+      "badge": "JPS Studio Portal",
+      "title": "Explore More Apps on JPS Studio",
+      "description": "Apni dukaan aur godown ke liye fast, ad-free aur cloud-synced business tools seedhe JPS Studio par launch karein.",
+      "gradient": "linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0284c7 100%)",
+      "ctaText": "Explore Now ↗",
+      "ctaUrl": "https://github.com/JPS-Studio-MR/jps-studio"
+    },
+    {
+      "id": "promo-business-offer",
+      "badge": "Special Offer",
+      "title": "Custom Business Setup & Support",
+      "description": "Apne wholesale vyapar ke liye custom reports, multi-godown setup ya AI billing help chahiye? Abhi message karein.",
+      "gradient": "linear-gradient(135deg, #064e3b 0%, #047857 55%, #0d9488 100%)",
+      "ctaText": "WhatsApp Karein ↗",
+      "ctaUrl": "https://wa.me/?text=Namaste%20JPS%20Studio!%20Mujhe%20Godown%20Hisaab%20ke%20baare%20mein%20jaankari%20chahiye."
+    }
+  ]
+}

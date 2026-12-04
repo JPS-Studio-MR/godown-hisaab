@@ -341,6 +341,54 @@
   let pollTimer = null;
   let demoStepIdx = 0;
   let scanDraftRows = [];
+  let currentSyncMode = 'synced';
+  let currentSyncError = '';
+
+  const SEEN_NOTICES_KEY = 'godown_seen_notices_v1';
+  const PROMO_DISMISSED_KEY = 'godown_promo_dismissed_v1';
+  const DEFAULT_NOTICES_CONFIG = {
+    notifications: [
+      {
+        id: 'welcome-godown-v2',
+        title: 'Godown Hisaab Upgrades Live! 🎉',
+        message:
+          'Ab Google Drive Auto-Sync, AI Bill Scan, 3-Language Switch aur Category Reports ready hain. Naye business apps ke liye JPS Studio zaroor dekhein!',
+        date: '2026-12-04',
+        actionLabel: 'Explore JPS Studio',
+        actionUrl: 'https://github.com/JPS-Studio-MR/jps-studio',
+      },
+    ],
+    carouselAds: [
+      {
+        id: 'promo-jps-studio',
+        badge: 'JPS Studio Portal',
+        title: 'Explore More Apps on JPS Studio',
+        description:
+          'Apni dukaan aur godown ke liye fast, ad-free aur cloud-synced business tools seedhe JPS Studio par launch karein.',
+        gradient: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #0284c7 100%)',
+        ctaText: 'Explore Now ↗',
+        ctaUrl: 'https://github.com/JPS-Studio-MR/jps-studio',
+      },
+      {
+        id: 'promo-business-offer',
+        badge: 'Special Offer',
+        title: 'Custom Business Setup & Support',
+        description:
+          'Apne wholesale vyapar ke liye custom reports, multi-godown setup ya AI billing help chahiye? Abhi message karein.',
+        gradient: 'linear-gradient(135deg, #064e3b 0%, #047857 55%, #0d9488 100%)',
+        ctaText: 'WhatsApp Karein ↗',
+        ctaUrl:
+          'https://wa.me/?text=Namaste%20JPS%20Studio!%20Mujhe%20Godown%20Hisaab%20ke%20baare%20mein%20jaankari%20chahiye.',
+      },
+    ],
+  };
+
+  let remoteNotifications = DEFAULT_NOTICES_CONFIG.notifications;
+  let carouselSlides = DEFAULT_NOTICES_CONFIG.carouselAds;
+  let carouselIndex = 0;
+  let carouselTimer = null;
+  let touchStartX = 0;
+  let touchEndX = 0;
 
   const $ = (id) => document.getElementById(id);
 
@@ -547,8 +595,9 @@
   }
 
   function updateDriveStatus(mode, errMsg = '') {
+    currentSyncMode = mode;
+    currentSyncError = errMsg;
     const pill = $('headerDriveStatus');
-    const dotText = $('headerDriveText');
     const sheetStatus = $('sheetSyncStatus');
     const modalStatus = $('modalSyncStatus');
 
@@ -559,20 +608,20 @@
 
     if (mode === 'syncing') {
       pill.classList.add('syncing');
-      dotText.textContent = 'Syncing...';
-      pill.title = 'Google Drive mein save ho raha hai...';
+      pill.title = 'Google Drive mein sync ho raha hai...';
       if (sheetStatus) sheetStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
       if (modalStatus) modalStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
     } else if (mode === 'offline') {
-      pill.classList.add('syncing');
-      dotText.textContent = 'Offline';
+      pill.classList.add('error');
       pill.title = 'Offline — changes saved locally, internet aate hi sync honge';
-      if (sheetStatus) sheetStatus.textContent = '📴 Offline · Local saved (auto-sync ready)';
+      if (sheetStatus) {
+        sheetStatus.classList.add('error');
+        sheetStatus.textContent = '📴 Offline · Local saved (auto-sync ready)';
+      }
       if (modalStatus) modalStatus.textContent = '📴 Offline · Internet wapas aate hi auto-sync hoga';
     } else if (mode === 'error') {
       pill.classList.add('error');
-      dotText.textContent = 'Retry';
-      pill.title = errMsg || 'Tap to retry Google Drive sync';
+      pill.title = errMsg || 'Sync Error — tap to retry';
       if (sheetStatus) {
         sheetStatus.classList.add('error');
         sheetStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
@@ -581,18 +630,17 @@
         modalStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
       }
     } else {
-      dotText.textContent = timeLabel ? `Synced · ${timeLabel}` : 'Synced';
       pill.title = timeLabel
-        ? `Synced to Google Drive at ${timeLabel}`
-        : 'Synced to Google Drive (appDataFolder)';
+        ? `Google Drive Synced • ${timeLabel}`
+        : 'Google Drive Synced';
       if (sheetStatus) {
         sheetStatus.textContent = timeLabel
-          ? `☁️ Synced · Last sync ${timeLabel}`
+          ? `☁️ Synced • ${timeLabel}`
           : '☁️ Synced to Google Drive';
       }
       if (modalStatus) {
         modalStatus.textContent = timeLabel
-          ? `☁️ Synced at ${timeLabel} (Google Drive appDataFolder)`
+          ? `☁️ Synced • ${timeLabel} (Google Drive appDataFolder)`
           : '☁️ Synced (Google Drive appDataFolder)';
       }
     }
@@ -1128,6 +1176,163 @@
     demoStepIdx = startIdx;
     renderDemoStep();
     openModal('demoGuideModal');
+  }
+
+  // --- Notifications & Swipeable Promo Carousel ---
+
+  function getSeenNoticeIds() {
+    try {
+      const raw = localStorage.getItem(SEEN_NOTICES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function updateBellBadge() {
+    const seen = new Set(getSeenNoticeIds());
+    const hasUnread = remoteNotifications.some((n) => n && n.id && !seen.has(String(n.id)));
+    const dot = $('notifUnreadDot');
+    if (dot) dot.classList.toggle('hidden', !hasUnread);
+  }
+
+  function openNoticesModal() {
+    closeMoreSheet();
+    const listEl = $('noticesList');
+    if (!remoteNotifications.length) {
+      listEl.innerHTML = `<div class="m-empty-card">Abhi koi nayi notification nahi hai.</div>`;
+    } else {
+      listEl.innerHTML = remoteNotifications
+        .map((n) => {
+          const actionHtml = n.actionUrl
+            ? `<a href="${esc(n.actionUrl)}" target="_blank" rel="noopener" class="notice-card-action">${esc(
+                n.actionLabel || 'Open Link'
+              )} ↗</a>`
+            : '';
+          return `
+            <article class="notice-card">
+              <div class="notice-card-head">
+                <div class="notice-card-title">${esc(n.title)}</div>
+                ${n.date ? `<span class="notice-card-date">${esc(n.date)}</span>` : ''}
+              </div>
+              <p class="notice-card-msg">${esc(n.message)}</p>
+              ${actionHtml}
+            </article>`;
+        })
+        .join('');
+    }
+
+    const allIds = [...new Set([...getSeenNoticeIds(), ...remoteNotifications.map((n) => String(n.id || '')).filter(Boolean)])];
+    try {
+      localStorage.setItem(SEEN_NOTICES_KEY, JSON.stringify(allIds));
+    } catch {}
+    updateBellBadge();
+    openModal('noticesModal');
+  }
+
+  function setCarouselSlide(nextIdx) {
+    if (!carouselSlides.length) return;
+    carouselIndex = ((nextIdx % carouselSlides.length) + carouselSlides.length) % carouselSlides.length;
+    const track = $('promoSlidesTrack');
+    if (track) {
+      track.style.transform = `translateX(-${carouselIndex * 100}%)`;
+    }
+    const dots = $('carouselDots');
+    if (dots) {
+      dots.querySelectorAll('.promo-dot').forEach((d, idx) => {
+        d.classList.toggle('active', idx === carouselIndex);
+      });
+    }
+  }
+
+  function startCarouselAutoPlay() {
+    if (carouselTimer) {
+      clearInterval(carouselTimer);
+      carouselTimer = null;
+    }
+    if (carouselSlides.length <= 1) return;
+    carouselTimer = setInterval(() => {
+      setCarouselSlide(carouselIndex + 1);
+    }, 4000);
+  }
+
+  function renderPromoCarousel() {
+    const section = $('promoCarouselSection');
+    if (!section) return;
+    let dismissed = false;
+    try {
+      dismissed = sessionStorage.getItem(PROMO_DISMISSED_KEY) === '1';
+    } catch {}
+
+    if (dismissed || !carouselSlides.length) {
+      section.classList.add('hidden');
+      if (carouselTimer) {
+        clearInterval(carouselTimer);
+        carouselTimer = null;
+      }
+      return;
+    }
+
+    section.classList.remove('hidden');
+    const track = $('promoSlidesTrack');
+    const dotsEl = $('carouselDots');
+
+    track.innerHTML = carouselSlides
+      .map((ad) => {
+        const bgStyle = ad.imageUrl
+          ? `background-image: linear-gradient(rgba(15,23,42,0.7), rgba(15,23,42,0.82)), url('${esc(ad.imageUrl)}');`
+          : `background: ${esc(ad.gradient || 'linear-gradient(135deg, #1e1b4b, #0284c7)')};`;
+        const ctaHtml = ad.ctaUrl
+          ? `<a href="${esc(ad.ctaUrl)}" target="_blank" rel="noopener" class="promo-slide-cta">${esc(
+              ad.ctaText || 'Explore Now ↗'
+            )}</a>`
+          : '';
+        return `
+          <div class="promo-slide" style="${bgStyle}">
+            <div class="promo-slide-content">
+              ${ad.badge ? `<span class="promo-slide-badge">${esc(ad.badge)}</span>` : ''}
+              <h3 class="promo-slide-title">${esc(ad.title)}</h3>
+              <p class="promo-slide-desc">${esc(ad.description)}</p>
+            </div>
+            ${ctaHtml}
+          </div>`;
+      })
+      .join('');
+
+    dotsEl.innerHTML =
+      carouselSlides.length > 1
+        ? carouselSlides
+            .map(
+              (_, i) =>
+                `<button type="button" class="promo-dot${i === carouselIndex ? ' active' : ''}" data-slide-idx="${i}" aria-label="Slide ${
+                  i + 1
+                }"></button>`
+            )
+            .join('')
+        : '';
+
+    setCarouselSlide(0);
+    startCarouselAutoPlay();
+  }
+
+  async function loadRemoteNoticesAndAds() {
+    try {
+      const res = await fetch(`/notices.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.notifications) && data.notifications.length > 0) {
+          remoteNotifications = data.notifications;
+        }
+        if (Array.isArray(data?.carouselAds) && data.carouselAds.length > 0) {
+          carouselSlides = data.carouselAds;
+        }
+      }
+    } catch {
+      // Offline / network fallback uses DEFAULT_NOTICES_CONFIG
+    }
+    updateBellBadge();
+    renderPromoCarousel();
   }
 
   // --- Rendering ---
@@ -2295,20 +2500,64 @@
     $('btnGoogleLogin').addEventListener('click', () => startGoogleOAuth('select_account'));
 
     $('headerDriveStatus').addEventListener('click', () => {
-      if (!navigator.onLine) {
-        showToast('Abhi offline hain — internet aate hi auto-sync hoga.');
+      const timeLabel = fmtSyncTime(lastSyncAt);
+      if (currentSyncMode === 'offline' || !navigator.onLine) {
+        showToast('⚠️ Offline — internet aate hi Google Drive par auto-sync hoga.', true);
         return;
       }
-      if ($('headerDriveStatus').classList.contains('error')) {
+      if (currentSyncMode === 'syncing') {
+        showToast('🔄 Google Drive mein sync ho raha hai...');
+        return;
+      }
+      if (currentSyncMode === 'error' || $('headerDriveStatus').classList.contains('error')) {
+        showToast(`⚠️ Sync Error${currentSyncError ? `: ${currentSyncError}` : ''} — retry ho raha hai...`, true);
         ensureFreshToken()
           .then(() => syncQueue.enqueue(state))
           .catch(() => startGoogleOAuth(''));
-      } else {
-        syncFromDriveIfChanged();
+        return;
       }
+      showToast(timeLabel ? `☁️ Google Drive Synced • ${timeLabel}` : '☁️ Google Drive Synced');
+      syncFromDriveIfChanged();
     });
 
     $('btnHeaderLangToggle').addEventListener('click', cycleLanguage);
+    $('btnNotificationBell').addEventListener('click', openNoticesModal);
+
+    // Promo carousel controls (dots, swipe, dismiss)
+    $('carouselDots').addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-slide-idx]');
+      if (!dot) return;
+      setCarouselSlide(Number(dot.dataset.slideIdx));
+      startCarouselAutoPlay();
+    });
+
+    $('btnDismissCarousel').addEventListener('click', () => {
+      try {
+        sessionStorage.setItem(PROMO_DISMISSED_KEY, '1');
+      } catch {}
+      renderPromoCarousel();
+    });
+
+    const viewport = $('promoSlidesViewport');
+    viewport.addEventListener(
+      'touchstart',
+      (e) => {
+        touchStartX = e.changedTouches[0]?.screenX || 0;
+      },
+      { passive: true }
+    );
+    viewport.addEventListener(
+      'touchend',
+      (e) => {
+        touchEndX = e.changedTouches[0]?.screenX || 0;
+        const delta = touchEndX - touchStartX;
+        if (Math.abs(delta) >= 40) {
+          setCarouselSlide(delta < 0 ? carouselIndex + 1 : carouselIndex - 1);
+          startCarouselAutoPlay();
+        }
+      },
+      { passive: true }
+    );
 
     // More drawer / bottom sheet
     $('btnMoreMenu').addEventListener('click', openMoreSheet);
@@ -2814,5 +3063,6 @@
 
   bindEvents();
   updateInstallButtons();
+  loadRemoteNoticesAndAds();
   restoreSessionOnBoot();
 })();
