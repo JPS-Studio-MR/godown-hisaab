@@ -828,7 +828,7 @@ test('computeInvoiceNetRates handles net-rate, discount-only, tax-inclusive, and
   assert.equal(proportionalBill.items[0].totalTaxPercent, 12);
   assert.equal(proportionalBill.items[0].purchaseRate, 112);
 
-  // Verify Scan UI elements exist in served HTML
+  // Verify Scan UI & Unified Filter Sheet elements exist in served HTML
   const ctx = await startTestServer();
   try {
     const htmlRes = await fetch(`${ctx.baseUrl}/`);
@@ -837,11 +837,26 @@ test('computeInvoiceNetRates handles net-rate, discount-only, tax-inclusive, and
     assert.ok(html.includes('id="scanAppCalculatedTotal"'));
     assert.ok(html.includes('id="scanBillGrandTotal"'));
     assert.ok(html.includes('id="scanMatchStatusBadge"'));
-    assert.ok(html.includes('id="ledgerDateSheet"'));
-    assert.ok(html.includes('Show Hisaab for'));
+    assert.ok(html.includes('id="unifiedFilterSheet"'));
+    assert.ok(html.includes('id="btnStockFilterOpen"'));
+    assert.ok(html.includes('id="btnLedgerFilterOpen"'));
+    assert.ok(html.includes('id="btnReportFilterOpen"'));
+    assert.ok(html.includes('id="reportActiveSummaryChip"'));
     assert.ok(html.includes('id="homeQuickSearch"'));
     assert.ok(html.includes('id="txnItemSearch"'));
     assert.ok(html.includes('id="reportSearch"'));
+    assert.ok(!html.includes('id="btnHomeSortDir"'));
+    assert.ok(!html.includes('id="btnStockSortDir"'));
+    assert.ok(!html.includes('id="btnLedgerSortDir"'));
+    assert.ok(!html.includes('id="btnReportSortDir"'));
+
+    // Verify pure English I18N block has zero Hinglish words
+    const appJsRes = await fetch(`${ctx.baseUrl}/app.js`);
+    const appJs = await appJsRes.text();
+    const enMatch = /english:\s*\{([\s\S]*?)\n\s*\},\n\s*hinglish:/.exec(appJs);
+    assert.ok(enMatch);
+    const enBlock = enMatch[1];
+    assert.ok(!/\b(Maal|Aaya|Bika|Hisaab|Kharid|Bikri|Sabhi|khojein|Godown)\b/.test(enBlock));
   } finally {
     await ctx.close();
   }

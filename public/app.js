@@ -81,7 +81,7 @@
       kpiTodaySummary: "Today's Summary",
       kpiLowStock: 'Low Stock',
       periodToday: 'Today',
-      period7Days: '7 Days',
+      period7Days: 'Last 7 Days',
       periodMonth: 'This Month',
       periodAll: 'All Time',
       btnDownloadExcel: 'Download Excel',
@@ -109,10 +109,10 @@
       menuLangTitle: 'Language Switch',
       menuInstallTitle: 'Install App',
       menuInstallSub: 'Add app to your home screen',
-      menuSampleData: 'Load Sample Godown Data',
+      menuSampleData: 'Load Sample Inventory Data',
       menuDownloadStock: 'Download Stock Sheet (Excel)',
       menuDownloadStockSub: 'Download your complete stock list',
-      menuDownloadLedger: 'Download Full Hisaab (Excel)',
+      menuDownloadLedger: 'Download Full Ledger (Excel)',
       menuDownloadLedgerSub: 'Complete Stock In & Out record',
       menuSaveBackup: 'Save Full Backup File',
       menuSaveBackupSub: 'Keep a safe backup on your phone',
@@ -128,7 +128,91 @@
       btnStartDemo: 'Start 30-Sec Demo',
       btnBack: 'Back',
       btnNext: 'Next →',
+      phSearchHome: 'Search items (A-Z)...',
       phSearchStock: 'Search item name, SKU, or location...',
+      phSearchLedger: 'Search item, party name, or bill note...',
+      phSearchReport: 'Search item or category in report...',
+      phSearchTxnItem: 'Search item name (A-Z)...',
+      btnViewStock: 'View Stock →',
+      btnFullLedger: 'Full Ledger →',
+      emptyGodownTitle: 'Warehouse is Empty',
+      emptyGodownDesc: 'Add your first item to start tracking Stock In and Stock Out.',
+      btnAddFirstItem: '+ Add First Item',
+      btnViewDemoData: 'View Sample Data',
+      emptyLedgerTitle: 'No Entries Found',
+      emptyLedgerDesc: 'Clear filters or add a new Stock In / Stock Out entry.',
+      colItemCategory: 'Item & Category',
+      colLocation: 'Location',
+      colTotalIn: 'Total In',
+      colTotalOut: 'Total Out',
+      colCurrentStock: 'Current Stock',
+      colRateBuySell: 'Rate (Buy / Sell)',
+      colStockValue: 'Stock Value',
+      colQuickEntry: 'Quick Entry',
+      colDate: 'Date',
+      colType: 'Type',
+      colItem: 'Item',
+      colQuantity: 'Quantity',
+      colRateTotal: 'Rate & Total',
+      colBalance: 'Stock Balance',
+      colPartyNote: 'Party / Note',
+      colUndo: 'Undo',
+      colItemName: 'Item Name',
+      colPeriodIn: 'Period In',
+      colPeriodOut: 'Period Out',
+      colPurchaseAmt: 'Purchase (₹)',
+      colSalesAmt: 'Sales (₹)',
+      colStatus: 'Status',
+      lblEntries: 'Entries',
+      lblAmount: 'Amount',
+      lblRate: 'Rate',
+      lblBuySell: 'Buy / Sell',
+      lblSalesWord: 'Sales',
+      lblSaleVal: 'Sale Val',
+      lblAllOk: 'All OK',
+      btnInShort: '+ In',
+      btnOutShort: '− Out',
+      btnInPill: '+ Stock In',
+      btnOutPill: '− Stock Out',
+      statusOk: 'Stock OK',
+      statusLow: 'Low Stock',
+      statusOut: 'Out of Stock',
+      noMatchMsg: 'No matching items found. Try changing your search or filter.',
+      lblSelectItem: 'Select Item *',
+      lblStockPreview: 'Stock Preview:',
+      lblItemName: 'Item Name *',
+      lblItemUnit: 'Unit *',
+      lblOpeningStock: 'Opening Stock',
+      lblMinStock: 'Low Stock Alert Limit',
+      lblBuyRate: 'Purchase Rate (₹)',
+      lblSellRate: 'Selling Rate (₹)',
+      lblItemLocation: 'Location / Rack',
+      filtersTitle: 'Filters',
+      btnClearAll: 'Clear All',
+      btnApplyFilters: 'Apply Filters',
+      lblShowing: 'Showing:',
+      lblAllInOut: 'All (In + Out)',
+      lblStockInOnly: 'Stock In Only',
+      lblStockOutOnly: 'Stock Out Only',
+      lblAllCategories: 'All Categories',
+      lblAllItems: 'All Items',
+      lblAllStatus: 'All Status',
+      lblInStockOnly: 'In Stock',
+      lblAllDates: 'All Dates',
+      lblToday: 'Today',
+      lblYesterday: 'Yesterday',
+      lblThisWeek: 'This Week',
+      lblThisMonth: 'This Month',
+      lblLastMonth: 'Last Month',
+      lblCustomRange: 'Custom Range',
+      lblNewestFirst: 'Newest First',
+      lblOldestFirst: 'Oldest First',
+      lblNameAZ: 'Name (A → Z)',
+      lblNameZA: 'Name (Z → A)',
+      lblStockLowHigh: 'Stock (Low to High)',
+      lblStockHighLow: 'Stock (High to Low)',
+      lblHighValue: 'Highest Stock Value',
+      lblHighSales: 'Highest Sales',
     },
     hinglish: {
       navHome: 'Home',
@@ -201,7 +285,91 @@
       btnStartDemo: 'Start 30-Sec Demo',
       btnBack: 'Back',
       btnNext: 'Next →',
+      phSearchHome: 'Item khojein (A-Z instant search)...',
       phSearchStock: 'Item naam, SKU ya godown jagah khojein...',
+      phSearchLedger: 'Item, Party naam ya bill note khojein...',
+      phSearchReport: 'Report mein item ya category khojein...',
+      phSearchTxnItem: 'Item naam type karke chunein (A-Z)...',
+      btnViewStock: 'Stock Dekhein →',
+      btnFullLedger: 'Poora Hisaab →',
+      emptyGodownTitle: 'Abhi Godown Khali Hai',
+      emptyGodownDesc: 'Apna pehla item add karein aur turant "Maal Aaya" aur "Maal Bika" ka hisaab shuru karein.',
+      btnAddFirstItem: '+ Pehla Item Add Karein',
+      btnViewDemoData: 'Sample Data Dekhein',
+      emptyLedgerTitle: 'Koi Entry Nahi Mili',
+      emptyLedgerDesc: 'Filters clear karein ya "+ Maal Aaya" / "− Maal Bika" button se entry darj karein.',
+      colItemCategory: 'Item & Category',
+      colLocation: 'Godown / Jagah',
+      colTotalIn: 'Total Aaya',
+      colTotalOut: 'Total Bika',
+      colCurrentStock: 'Godown Mein Bacha',
+      colRateBuySell: 'Rate (Kharid / Bikri)',
+      colStockValue: 'Stock Value',
+      colQuickEntry: 'Quick Entry',
+      colDate: 'Date',
+      colType: 'Type',
+      colItem: 'Item',
+      colQuantity: 'Quantity',
+      colRateTotal: 'Rate & Total',
+      colBalance: 'Stock Balance',
+      colPartyNote: 'Party / Note',
+      colUndo: 'Undo',
+      colItemName: 'Item Name',
+      colPeriodIn: 'Period Maal Aaya',
+      colPeriodOut: 'Period Maal Bika',
+      colPurchaseAmt: 'Kharid (₹)',
+      colSalesAmt: 'Bikri (₹)',
+      colStatus: 'Status',
+      lblEntries: 'Entries',
+      lblAmount: 'Amount',
+      lblRate: 'Rate',
+      lblBuySell: 'Kharid / Bikri',
+      lblSalesWord: 'Bikri',
+      lblSaleVal: 'Bikri',
+      lblAllOk: 'Sab OK hai',
+      btnInShort: '+ Aaya',
+      btnOutShort: '− Bika',
+      btnInPill: '+ Maal Aaya',
+      btnOutPill: '− Maal Bika',
+      statusOk: 'Stock OK',
+      statusLow: 'Low Stock',
+      statusOut: 'Khatam (0)',
+      noMatchMsg: 'Koi matching item nahi mila. Search ya filter badal kar dekhein.',
+      lblSelectItem: 'Item Chunein *',
+      lblStockPreview: 'Godown Stock Preview:',
+      lblItemName: 'Item Ka Naam *',
+      lblItemUnit: 'Unit (Maap) *',
+      lblOpeningStock: 'Abhi Godown Mein Kitna Hai? (Opening)',
+      lblMinStock: 'Low Stock Alert Limit',
+      lblBuyRate: 'Kharid Rate (Purchase ₹)',
+      lblSellRate: 'Bikri Rate (Selling ₹)',
+      lblItemLocation: 'Godown / Rack Jagah',
+      filtersTitle: 'Filters',
+      btnClearAll: 'Clear All',
+      btnApplyFilters: 'Apply Filters',
+      lblShowing: 'Showing:',
+      lblAllInOut: 'Sabhi (Aaya + Bika)',
+      lblStockInOnly: 'Sirf Maal Aaya',
+      lblStockOutOnly: 'Sirf Maal Bika',
+      lblAllCategories: 'All Categories',
+      lblAllItems: 'Sabhi Items',
+      lblAllStatus: 'Sabhi Status',
+      lblInStockOnly: 'In Stock',
+      lblAllDates: 'All Dates',
+      lblToday: 'Aaj',
+      lblYesterday: 'Kal',
+      lblThisWeek: 'Is Hafte',
+      lblThisMonth: 'Is Mahine',
+      lblLastMonth: 'Pichle Mahine',
+      lblCustomRange: 'Custom Dates',
+      lblNewestFirst: 'Newest First',
+      lblOldestFirst: 'Oldest First',
+      lblNameAZ: 'Name (A → Z)',
+      lblNameZA: 'Name (Z → A)',
+      lblStockLowHigh: 'Stock (Low to High)',
+      lblStockHighLow: 'Stock (High to Low)',
+      lblHighValue: 'Highest Stock Value',
+      lblHighSales: 'Highest Sales',
     },
     hindi: {
       navHome: 'होम',
@@ -227,7 +395,7 @@
       kpiTodaySummary: 'आज का हिसाब',
       kpiLowStock: 'कम स्टॉक',
       periodToday: 'आज',
-      period7Days: '7 दिन',
+      period7Days: 'पिछले 7 दिन',
       periodMonth: 'इस महीने',
       periodAll: 'कुल समय',
       btnDownloadExcel: 'एक्सेल डाउनलोड',
@@ -274,7 +442,91 @@
       btnStartDemo: '30-सेकंड डेमो शुरू करें',
       btnBack: 'पीछे',
       btnNext: 'अगला →',
+      phSearchHome: 'आइटम खोजें (A-Z)...',
       phSearchStock: 'आइटम नाम, SKU या गोदाम जगह खोजें...',
+      phSearchLedger: 'आइटम, पार्टी नाम या बिल नोट खोजें...',
+      phSearchReport: 'रिपोर्ट में आइटम या कैटेगरी खोजें...',
+      phSearchTxnItem: 'आइटम नाम टाइप करके चुनें (A-Z)...',
+      btnViewStock: 'स्टॉक देखें →',
+      btnFullLedger: 'पूरा हिसाब →',
+      emptyGodownTitle: 'अभी गोदाम खाली है',
+      emptyGodownDesc: 'अपना पहला आइटम जोड़ें और तुरंत "माल आया" और "माल बिका" का हिसाब शुरू करें।',
+      btnAddFirstItem: '+ पहला आइटम जोड़ें',
+      btnViewDemoData: 'सैंपल डेटा देखें',
+      emptyLedgerTitle: 'कोई एंट्री नहीं मिली',
+      emptyLedgerDesc: 'फ़िल्टर हटाएं या नई स्टॉक एंट्री जोड़ें।',
+      colItemCategory: 'आइटम और कैटेगरी',
+      colLocation: 'गोदाम / जगह',
+      colTotalIn: 'कुल आया',
+      colTotalOut: 'कुल बिका',
+      colCurrentStock: 'मौजूदा स्टॉक',
+      colRateBuySell: 'दर (खरीद / बिक्री)',
+      colStockValue: 'स्टॉक कीमत',
+      colQuickEntry: 'त्वरित एंट्री',
+      colDate: 'तारीख',
+      colType: 'प्रकार',
+      colItem: 'आइटम',
+      colQuantity: 'मात्रा',
+      colRateTotal: 'दर और कुल',
+      colBalance: 'स्टॉक बैलेंस',
+      colPartyNote: 'पार्टी / नोट',
+      colUndo: 'वापस लें',
+      colItemName: 'आइटम का नाम',
+      colPeriodIn: 'अवधि में आया',
+      colPeriodOut: 'अवधि में बिका',
+      colPurchaseAmt: 'खरीद (₹)',
+      colSalesAmt: 'बिक्री (₹)',
+      colStatus: 'स्थिति',
+      lblEntries: 'एंट्रीज़',
+      lblAmount: 'राशि',
+      lblRate: 'दर',
+      lblBuySell: 'खरीद / बिक्री',
+      lblSalesWord: 'बिक्री',
+      lblSaleVal: 'बिक्री मूल्य',
+      lblAllOk: 'सब ठीक है',
+      btnInShort: '+ आया',
+      btnOutShort: '− बिका',
+      btnInPill: '+ माल आया',
+      btnOutPill: '− माल बिका',
+      statusOk: 'स्टॉक ठीक',
+      statusLow: 'कम स्टॉक',
+      statusOut: 'खत्म (0)',
+      noMatchMsg: 'कोई मैचिंग आइटम नहीं मिला। खोज या फ़िल्टर बदलें।',
+      lblSelectItem: 'आइटम चुनें *',
+      lblStockPreview: 'स्टॉक प्रीव्यू:',
+      lblItemName: 'आइटम का नाम *',
+      lblItemUnit: 'इकाई (Unit) *',
+      lblOpeningStock: 'शुरुआती स्टॉक (Opening)',
+      lblMinStock: 'कम स्टॉक अलर्ट सीमा',
+      lblBuyRate: 'खरीद दर (₹)',
+      lblSellRate: 'बिक्री दर (₹)',
+      lblItemLocation: 'गोदाम / रैक स्थान',
+      filtersTitle: 'फ़िल्टर',
+      btnClearAll: 'सभी साफ करें',
+      btnApplyFilters: 'फ़िल्टर लागू करें',
+      lblShowing: 'दिख रहा है:',
+      lblAllInOut: 'सभी (आया + बिका)',
+      lblStockInOnly: 'केवल माल आया',
+      lblStockOutOnly: 'केवल माल बिका',
+      lblAllCategories: 'सभी कैटेगरी',
+      lblAllItems: 'सभी आइटम',
+      lblAllStatus: 'सभी स्थिति',
+      lblInStockOnly: 'स्टॉक में उपलब्ध',
+      lblAllDates: 'सभी तारीखें',
+      lblToday: 'आज',
+      lblYesterday: 'कल',
+      lblThisWeek: 'इस सप्ताह',
+      lblThisMonth: 'इस महीने',
+      lblLastMonth: 'पिछले महीने',
+      lblCustomRange: 'कस्टम तारीख',
+      lblNewestFirst: 'सबसे नया पहले',
+      lblOldestFirst: 'सबसे पुराना पहले',
+      lblNameAZ: 'नाम (A → Z)',
+      lblNameZA: 'नाम (Z → A)',
+      lblStockLowHigh: 'स्टॉक (कम से ज्यादा)',
+      lblStockHighLow: 'स्टॉक (ज्यादा से कम)',
+      lblHighValue: 'सबसे ज्यादा स्टॉक कीमत',
+      lblHighSales: 'सबसे ज्यादा बिक्री',
     },
     punjabi: {
       navHome: 'ਹੋਮ',
@@ -300,7 +552,7 @@
       kpiTodaySummary: 'ਅੱਜ ਦਾ ਹਿਸਾਬ',
       kpiLowStock: 'ਘੱਟ ਸਟਾਕ',
       periodToday: 'ਅੱਜ',
-      period7Days: '7 ਦਿਨ',
+      period7Days: 'ਪਿਛਲੇ 7 ਦਿਨ',
       periodMonth: 'ਇਸ ਮਹੀਨੇ',
       periodAll: 'ਕੁੱਲ ਸਮਾਂ',
       btnDownloadExcel: 'ਐਕਸਲ ਡਾਊਨਲੋਡ',
@@ -347,9 +599,98 @@
       btnStartDemo: '30-ਸਕਿੰਟ ਡੈਮੋ ਸ਼ੁਰੂ ਕਰੋ',
       btnBack: 'ਪਿੱਛੇ',
       btnNext: 'ਅਗਲਾ →',
+      phSearchHome: 'ਆਈਟਮ ਲੱਭੋ (A-Z)...',
       phSearchStock: 'ਆਈਟਮ ਨਾਮ, SKU ਜਾਂ ਗੋਦਾਮ ਥਾਂ ਲੱਭੋ...',
+      phSearchLedger: 'ਆਈਟਮ, ਪਾਰਟੀ ਨਾਮ ਜਾਂ ਬਿੱਲ ਨੋਟ ਲੱਭੋ...',
+      phSearchReport: 'ਰਿਪੋਰਟ ਵਿੱਚ ਆਈਟਮ ਜਾਂ ਕੈਟੇਗਰੀ ਲੱਭੋ...',
+      phSearchTxnItem: 'ਆਈਟਮ ਨਾਮ ਟਾਈਪ ਕਰਕੇ ਚੁਣੋ (A-Z)...',
+      btnViewStock: 'ਸਟਾਕ ਦੇਖੋ →',
+      btnFullLedger: 'ਪੂਰਾ ਹਿਸਾਬ →',
+      emptyGodownTitle: 'ਗੋਦਾਮ ਖਾਲੀ ਹੈ',
+      emptyGodownDesc: 'ਆਪਣਾ ਪਹਿਲਾ ਆਈਟਮ ਜੋੜੋ ਤੇ ਸਟਾਕ ਇਨ/ਆਊਟ ਦਾ ਹਿਸਾਬ ਸ਼ੁਰੂ ਕਰੋ।',
+      btnAddFirstItem: '+ ਪਹਿਲਾ ਆਈਟਮ ਜੋੜੋ',
+      btnViewDemoData: 'ਸੈਂਪਲ ਡੇਟਾ ਦੇਖੋ',
+      emptyLedgerTitle: 'ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ ਮਿਲੀ',
+      emptyLedgerDesc: 'ਫਿਲਟਰ ਹਟਾਓ ਜਾਂ ਨਵੀਂ ਐਂਟਰੀ ਦਰਜ ਕਰੋ।',
+      colItemCategory: 'ਆਈਟਮ ਤੇ ਕੈਟੇਗਰੀ',
+      colLocation: 'ਗੋਦਾਮ / ਥਾਂ',
+      colTotalIn: 'ਕੁੱਲ ਆਇਆ',
+      colTotalOut: 'ਕੁੱਲ ਵਿਕਿਆ',
+      colCurrentStock: 'ਮੌਜੂਦਾ ਸਟਾਕ',
+      colRateBuySell: 'ਰੇਟ (ਖਰੀਦ / ਵਿਕਰੀ)',
+      colStockValue: 'ਸਟਾਕ ਕੀਮਤ',
+      colQuickEntry: 'ਤੁਰੰਤ ਐਂਟਰੀ',
+      colDate: 'ਤਾਰੀਖ',
+      colType: 'ਕਿਸਮ',
+      colItem: 'ਆਈਟਮ',
+      colQuantity: 'ਮਾਤਰਾ',
+      colRateTotal: 'ਰੇਟ ਤੇ ਕੁੱਲ',
+      colBalance: 'ਸਟਾਕ ਬੈਲੇਂਸ',
+      colPartyNote: 'ਪਾਰਟੀ / ਨੋਟ',
+      colUndo: 'ਵਾਪਸ ਲਓ',
+      colItemName: 'ਆਈਟਮ ਨਾਮ',
+      colPeriodIn: 'ਮਿਆਦ ਵਿੱਚ ਆਇਆ',
+      colPeriodOut: 'ਮਿਆਦ ਵਿੱਚ ਵਿਕਿਆ',
+      colPurchaseAmt: 'ਖਰੀਦ (₹)',
+      colSalesAmt: 'ਵਿਕਰੀ (₹)',
+      colStatus: 'ਸਥਿਤੀ',
+      lblEntries: 'ਐਂਟਰੀਆਂ',
+      lblAmount: 'ਰਕਮ',
+      lblRate: 'ਰੇਟ',
+      lblBuySell: 'ਖਰੀਦ / ਵਿਕਰੀ',
+      lblSalesWord: 'ਵਿਕਰੀ',
+      lblSaleVal: 'ਵਿਕਰੀ ਮੁੱਲ',
+      lblAllOk: 'ਸਭ ਠੀਕ ਹੈ',
+      btnInShort: '+ ਆਇਆ',
+      btnOutShort: '− ਵਿਕਿਆ',
+      btnInPill: '+ ਮਾਲ ਆਇਆ',
+      btnOutPill: '− ਮਾਲ ਵਿਕਿਆ',
+      statusOk: 'ਸਟਾਕ ਠੀਕ',
+      statusLow: 'ਘੱਟ ਸਟਾਕ',
+      statusOut: 'ਖਤਮ (0)',
+      noMatchMsg: 'ਕੋਈ ਮਿਲਦਾ ਆਈਟਮ ਨਹੀਂ ਮਿਲਿਆ। ਖੋਜ ਜਾਂ ਫਿਲਟਰ ਬਦਲੋ।',
+      lblSelectItem: 'ਆਈਟਮ ਚੁਣੋ *',
+      lblStockPreview: 'ਸਟਾਕ ਪ੍ਰੀਵਿਊ:',
+      lblItemName: 'ਆਈਟਮ ਦਾ ਨਾਮ *',
+      lblItemUnit: 'ਯੂਨਿਟ *',
+      lblOpeningStock: 'ਸ਼ੁਰੂਆਤੀ ਸਟਾਕ (Opening)',
+      lblMinStock: 'ਘੱਟ ਸਟਾਕ ਅਲਰਟ ਸੀਮਾ',
+      lblBuyRate: 'ਖਰੀਦ ਰੇਟ (₹)',
+      lblSellRate: 'ਵਿਕਰੀ ਰੇਟ (₹)',
+      lblItemLocation: 'ਗੋਦਾਮ / ਰੈਕ ਥਾਂ',
+      filtersTitle: 'ਫਿਲਟਰ',
+      btnClearAll: 'ਸਭ ਸਾਫ਼ ਕਰੋ',
+      btnApplyFilters: 'ਫਿਲਟਰ ਲਾਗੂ ਕਰੋ',
+      lblShowing: 'ਦਿਖ ਰਿਹਾ ਹੈ:',
+      lblAllInOut: 'ਸਭ (ਆਇਆ + ਵਿਕਿਆ)',
+      lblStockInOnly: 'ਸਿਰਫ਼ ਮਾਲ ਆਇਆ',
+      lblStockOutOnly: 'ਸਿਰਫ਼ ਮਾਲ ਵਿਕਿਆ',
+      lblAllCategories: 'ਸਭ ਕੈਟੇਗਰੀਆਂ',
+      lblAllItems: 'ਸਭ ਆਈਟਮ',
+      lblAllStatus: 'ਸਭ ਸਥਿਤੀ',
+      lblInStockOnly: 'ਸਟਾਕ ਵਿੱਚ ਉਪਲਬਧ',
+      lblAllDates: 'ਸਭ ਤਾਰੀਖਾਂ',
+      lblToday: 'ਅੱਜ',
+      lblYesterday: 'ਕੱਲ੍ਹ',
+      lblThisWeek: 'ਇਸ ਹਫ਼ਤੇ',
+      lblThisMonth: 'ਇਸ ਮਹੀਨੇ',
+      lblLastMonth: 'ਪਿਛਲੇ ਮਹੀਨੇ',
+      lblCustomRange: 'ਕਸਟਮ ਤਾਰੀਖ',
+      lblNewestFirst: 'ਸਭ ਤੋਂ ਨਵਾਂ ਪਹਿਲਾਂ',
+      lblOldestFirst: 'ਸਭ ਤੋਂ ਪੁਰਾਣਾ ਪਹਿਲਾਂ',
+      lblNameAZ: 'ਨਾਮ (A → Z)',
+      lblNameZA: 'ਨਾਮ (Z → A)',
+      lblStockLowHigh: 'ਸਟਾਕ (ਘੱਟ ਤੋਂ ਵੱਧ)',
+      lblStockHighLow: 'ਸਟਾਕ (ਵੱਧ ਤੋਂ ਘੱਟ)',
+      lblHighValue: 'ਸਭ ਤੋਂ ਵੱਧ ਸਟਾਕ ਕੀਮਤ',
+      lblHighSales: 'ਸਭ ਤੋਂ ਵੱਧ ਵਿਕਰੀ',
     },
   };
+
+  function t(key) {
+    const dict = I18N[currentLang] || I18N.hinglish;
+    return dict[key] || I18N.english[key] || key;
+  }
 
   const DEMO_STEPS = [
     {
@@ -447,23 +788,40 @@
     ? localStorage.getItem('godown_lang')
     : 'hinglish';
   let activePage = 'home';
-  let reportPeriod = 'today';
-  let reportCategoryFilter = 'ALL';
   let txnModalType = 'IN';
   let confirmCallback = null;
   let pollTimer = null;
   let demoStepIdx = 0;
   let scanDraftRows = [];
   let scanPrintedGrandTotal = 0;
-  let homeSortDir = 'asc';
-  let stockSortDir = 'asc';
-  let txnSortDir = 'asc';
-  let ledgerSortDir = 'asc';
-  let reportSortDir = 'asc';
-  let adminSortDir = 'asc';
-  let ledgerDatePreset = 'all';
-  let ledgerPickerMode = 'type';
-  let ledgerPickerSortDir = 'asc';
+  let activeFilterTarget = 'stock';
+  let draftFilters = {};
+
+  const stockFilters = {
+    category: 'ALL',
+    status: 'ALL',
+    sort: 'nameAsc',
+  };
+
+  const ledgerFilters = {
+    type: 'ALL',
+    category: 'ALL',
+    itemId: 'ALL',
+    datePreset: 'all',
+    fromDate: '',
+    toDate: '',
+    sort: 'newest',
+  };
+
+  const reportFilters = {
+    datePreset: 'today',
+    fromDate: '',
+    toDate: '',
+    category: 'ALL',
+    type: 'ALL',
+    sort: 'nameAsc',
+  };
+
   let currentSyncMode = 'synced';
   let currentSyncError = '';
 
@@ -1951,7 +2309,7 @@
       q,
       (c) => c.shopName || c.name || c.email || '',
       (c) => [c.shopName, c.name, c.email, c.phone, c.city, c.businessType].filter(Boolean).join(' '),
-      adminSortDir
+      'asc'
     );
 
     $('adminTotalCustomers').textContent = `${adminCustomersData.length} Users`;
@@ -2183,6 +2541,8 @@
       $('kpiLowMeta').textContent =
         currentLang === 'english'
           ? `${zeroCount} out, ${lowItems.length - zeroCount} low`
+          : currentLang === 'hindi'
+          ? `${zeroCount} खत्म, ${lowItems.length - zeroCount} कम`
           : currentLang === 'punjabi'
           ? `${zeroCount} ਖਤਮ, ${lowItems.length - zeroCount} ਘੱਟ`
           : `${zeroCount} khatam, ${lowItems.length - zeroCount} kam`;
@@ -2206,6 +2566,8 @@
       $('lowStockBannerTitle').textContent =
         currentLang === 'english'
           ? `${lowItems.length} item(s) running low or out of stock!`
+          : currentLang === 'hindi'
+          ? `${lowItems.length} आइटम कम या खत्म हो रहे हैं!`
           : currentLang === 'punjabi'
           ? `${lowItems.length} ਆਈਟਮ ਘੱਟ ਜਾਂ ਖਤਮ ਹੋ ਰਹੇ ਹਨ!`
           : `${lowItems.length} item(s) kam ya khatam ho rahe hain!`;
@@ -2215,7 +2577,7 @@
           (it) => `
           <span class="alert-chip">
             <strong>${esc(it.name)}</strong>: ${esc(formatStockDisplay(it))}
-            <button type="button" data-quick-in="${esc(it.id)}">+ Aaya</button>
+            <button type="button" data-quick-in="${esc(it.id)}">${esc(t('btnInShort'))}</button>
           </span>`
         )
         .join('');
@@ -2232,19 +2594,19 @@
     } else {
       recentCard.classList.remove('hidden');
       $('homeRecentList').innerHTML = recent
-        .map((t) => {
-          const isIn = t.type === 'IN';
+        .map((tItem) => {
+          const isIn = tItem.type === 'IN';
           return `
             <div class="recent-row">
               <div class="recent-left">
-                <div class="recent-item">${esc(t.itemName)}</div>
-                <div class="recent-meta">${esc(t.date)}${t.party ? ` · ${esc(t.party)}` : ''}</div>
+                <div class="recent-item">${esc(tItem.itemName)}</div>
+                <div class="recent-meta">${esc(tItem.date)}${tItem.party ? ` · ${esc(tItem.party)}` : ''}</div>
               </div>
               <div class="recent-right">
                 <div class="${isIn ? 'text-in' : 'text-out'}" style="font-weight:800; font-size:0.88rem;">
-                  ${isIn ? '+' : '−'}${esc(fmtTxnQtyDisplay(t))}
+                  ${isIn ? '+' : '−'}${esc(fmtTxnQtyDisplay(tItem))}
                 </div>
-                <div class="recent-meta">${fmtMoney(t.total)}</div>
+                <div class="recent-meta">${fmtMoney(tItem.total)}</div>
               </div>
             </div>`;
         })
@@ -2271,12 +2633,12 @@
       q,
       (it) => it.name,
       (it) => `${it.name} ${it.sku || ''} ${it.category || ''} ${it.location || ''}`,
-      homeSortDir
+      'asc'
     );
 
     resEl.classList.remove('hidden');
     if (!matches.length) {
-      resEl.innerHTML = `<div class="home-search-empty">Koi item "${esc(q)}" se match nahi hua.</div>`;
+      resEl.innerHTML = `<div class="home-search-empty">${esc(t('noMatchMsg'))}</div>`;
       return;
     }
 
@@ -2290,80 +2652,181 @@
             <small>${esc(it.category || 'General')} · ${esc(formatStockDisplay(it))}</small>
           </div>
           <div class="home-search-actions">
-            <button type="button" class="icon-btn in" data-quick-in="${esc(it.id)}">+ Aaya</button>
-            <button type="button" class="icon-btn out" data-quick-out="${esc(it.id)}">− Bika</button>
+            <button type="button" class="icon-btn in" data-quick-in="${esc(it.id)}">${esc(t('btnInShort'))}</button>
+            <button type="button" class="icon-btn out" data-quick-out="${esc(it.id)}">${esc(t('btnOutShort'))}</button>
           </div>
         </div>`
       )
       .join('');
   }
 
-  function getPresentCategories() {
-    const counts = new Map();
-    for (const it of state.items) {
-      const cat = String(it.category || 'General').trim() || 'General';
-      counts.set(cat, (counts.get(cat) || 0) + 1);
+  function fmtShortDisplayDate(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch {
+      return isoStr;
     }
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }
 
-  function renderCategoryChipsBar(containerEl, activeCat, onSelect) {
-    const entries = getPresentCategories();
-    const totalCount = state.items.length;
-    const allLabel =
-      currentLang === 'hindi'
-        ? `सभी (${totalCount})`
-        : currentLang === 'punjabi'
-        ? `ਸਭ (${totalCount})`
-        : `All (${totalCount})`;
-    containerEl.innerHTML =
-      `<button type="button" class="cat-chip${activeCat === 'ALL' ? ' active' : ''}" data-cat="ALL">${allLabel}</button>` +
-      entries
-        .map(
-          ([cat, count]) =>
-            `<button type="button" class="cat-chip${activeCat === cat ? ' active' : ''}" data-cat="${esc(cat)}">${esc(
-              cat
-            )} (${count})</button>`
-        )
-        .join('');
+  function isoDateOffset(daysOffset) {
+    const d = new Date(Date.now() + daysOffset * 86400000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+      d.getDate()
+    ).padStart(2, '0')}`;
+  }
 
-    containerEl.querySelectorAll('.cat-chip').forEach((btn) => {
-      btn.onclick = () => onSelect(btn.dataset.cat);
-    });
+  function getPresetDateBounds(preset, mode = 'ledger') {
+    const now = new Date();
+    const today = todayStr();
+    if (preset === 'today') return { from: today, to: today, label: t('lblToday') };
+    if (preset === 'yesterday') {
+      const yest = isoDateOffset(-1);
+      return { from: yest, to: yest, label: t('lblYesterday') };
+    }
+    if (preset === 'this_week' || preset === '7days') {
+      const start = isoDateOffset(-6);
+      return {
+        from: start,
+        to: today,
+        label: preset === 'this_week' ? t('lblThisWeek') : t('period7Days'),
+      };
+    }
+    if (preset === 'this_month') {
+      const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      return { from: start, to: today, label: t('lblThisMonth') };
+    }
+    if (preset === 'last_month') {
+      const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const prevEnd = new Date(now.getFullYear(), now.getMonth(), 0);
+      const fmt = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return { from: fmt(prevStart), to: fmt(prevEnd), label: t('lblLastMonth') };
+    }
+    if (preset === 'all') {
+      return { from: '', to: '', label: mode === 'report' ? t('periodAll') : t('lblAllDates') };
+    }
+    return { from: '', to: '', label: t('lblCustomRange') };
+  }
+
+  function renderActiveFilterStrip(barEl, summaryParts, resetTarget) {
+    if (!barEl) return;
+    if (!summaryParts.length) {
+      barEl.classList.add('hidden');
+      barEl.innerHTML = '';
+      return;
+    }
+    barEl.classList.remove('hidden');
+    barEl.innerHTML = `
+      <span class="active-summary-chip">${esc(t('lblShowing'))} ${esc(summaryParts.join(' · '))}</span>
+      <button type="button" class="btn-link" data-reset-filters="${esc(resetTarget)}">${esc(t('btnClearAll'))}</button>
+    `;
+  }
+
+  function updateFilterBadgesAndSummary() {
+    // Stock badge + summary strip
+    const stockCount =
+      (stockFilters.category !== 'ALL' ? 1 : 0) +
+      (stockFilters.status !== 'ALL' ? 1 : 0) +
+      (stockFilters.sort !== 'nameAsc' ? 1 : 0);
+    const stockBtn = $('btnStockFilterOpen');
+    const stockBadge = $('stockFilterBadge');
+    if (stockBtn && stockBadge) {
+      stockBtn.classList.toggle('has-active', stockCount > 0);
+      stockBadge.textContent = String(stockCount);
+      stockBadge.classList.toggle('hidden', stockCount === 0);
+    }
+    const stockParts = [];
+    if (stockFilters.category !== 'ALL') stockParts.push(stockFilters.category);
+    if (stockFilters.status !== 'ALL') {
+      stockParts.push(
+        stockFilters.status === 'LOW'
+          ? t('statusLow')
+          : stockFilters.status === 'OUT'
+          ? t('statusOut')
+          : t('lblInStockOnly')
+      );
+    }
+    renderActiveFilterStrip($('stockActiveFilterBar'), stockParts, 'stock');
+
+    // Ledger badge + summary strip
+    const ledgerCount =
+      (ledgerFilters.type !== 'ALL' ? 1 : 0) +
+      (ledgerFilters.category !== 'ALL' ? 1 : 0) +
+      (ledgerFilters.itemId !== 'ALL' ? 1 : 0) +
+      (ledgerFilters.datePreset !== 'all' ? 1 : 0) +
+      (ledgerFilters.sort !== 'newest' ? 1 : 0);
+    const ledgerBtn = $('btnLedgerFilterOpen');
+    const ledgerBadge = $('ledgerFilterBadge');
+    if (ledgerBtn && ledgerBadge) {
+      ledgerBtn.classList.toggle('has-active', ledgerCount > 0);
+      ledgerBadge.textContent = String(ledgerCount);
+      ledgerBadge.classList.toggle('hidden', ledgerCount === 0);
+    }
+    const ledgerParts = [];
+    if (ledgerFilters.type !== 'ALL') {
+      ledgerParts.push(ledgerFilters.type === 'IN' ? t('lblStockInOnly') : t('lblStockOutOnly'));
+    }
+    if (ledgerFilters.category !== 'ALL') ledgerParts.push(ledgerFilters.category);
+    if (ledgerFilters.itemId !== 'ALL') {
+      const itObj = state.items.find((i) => i.id === ledgerFilters.itemId);
+      if (itObj) ledgerParts.push(itObj.name);
+    }
+    if (ledgerFilters.datePreset !== 'all') {
+      ledgerParts.push(
+        ledgerFilters.datePreset === 'custom'
+          ? `${ledgerFilters.fromDate || '...'} - ${ledgerFilters.toDate || '...'}`
+          : getPresetDateBounds(ledgerFilters.datePreset, 'ledger').label
+      );
+    }
+    renderActiveFilterStrip($('ledgerActiveFilterBar'), ledgerParts, 'ledger');
+
+    // Report badge + summary chip
+    const reportCount =
+      (reportFilters.datePreset !== 'today' ? 1 : 0) +
+      (reportFilters.category !== 'ALL' ? 1 : 0) +
+      (reportFilters.type !== 'ALL' ? 1 : 0) +
+      (reportFilters.sort !== 'nameAsc' ? 1 : 0);
+    const reportBtn = $('btnReportFilterOpen');
+    const reportBadge = $('reportFilterBadge');
+    if (reportBtn && reportBadge) {
+      reportBtn.classList.toggle('has-active', reportCount > 0);
+      reportBadge.textContent = String(reportCount);
+      reportBadge.classList.toggle('hidden', reportCount === 0);
+    }
+    const reportChip = $('reportActiveSummaryChip');
+    if (reportChip) {
+      const rParts = [];
+      rParts.push(
+        reportFilters.datePreset === 'custom'
+          ? `${reportFilters.fromDate || '...'} – ${reportFilters.toDate || '...'}`
+          : getPresetDateBounds(reportFilters.datePreset, 'report').label
+      );
+      if (reportFilters.category !== 'ALL') rParts.push(reportFilters.category);
+      if (reportFilters.type !== 'ALL') {
+        rParts.push(reportFilters.type === 'IN' ? t('lblStockInOnly') : t('lblStockOutOnly'));
+      }
+      reportChip.textContent = `${t('lblShowing')} ${rParts.join(' · ')}`;
+    }
   }
 
   function populateFilters() {
     const categories = getAllCategories();
-    const catSelect = $('stockCategoryFilter');
-    const prevCat = catSelect.value;
-    catSelect.innerHTML =
-      '<option value="ALL">All Categories</option>' +
-      categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-    if (categories.includes(prevCat)) catSelect.value = prevCat;
-    else catSelect.value = 'ALL';
-
-    if (reportCategoryFilter !== 'ALL' && !categories.includes(reportCategoryFilter)) {
-      reportCategoryFilter = 'ALL';
+    if (stockFilters.category !== 'ALL' && !categories.includes(stockFilters.category)) {
+      stockFilters.category = 'ALL';
     }
-
-    renderCategoryChipsBar($('stockCategoryChips'), catSelect.value, (cat) => {
-      catSelect.value = cat;
-      renderStockPage();
-    });
-
-    renderCategoryChipsBar($('reportCategoryChips'), reportCategoryFilter, (cat) => {
-      reportCategoryFilter = cat;
-      if (cat !== 'ALL') $('reportExportScope').value = 'SELECTED';
-      renderReportPage();
-    });
-
-    if ($('ledgerCategoryFilter') && $('ledgerCategoryFilter').value !== 'ALL' && !categories.includes($('ledgerCategoryFilter').value)) {
-      $('ledgerCategoryFilter').value = 'ALL';
+    if (reportFilters.category !== 'ALL' && !categories.includes(reportFilters.category)) {
+      reportFilters.category = 'ALL';
     }
-    if ($('ledgerItemFilter') && $('ledgerItemFilter').value !== 'ALL' && !state.items.some((i) => i.id === $('ledgerItemFilter').value)) {
-      $('ledgerItemFilter').value = 'ALL';
+    if (ledgerFilters.category !== 'ALL' && !categories.includes(ledgerFilters.category)) {
+      ledgerFilters.category = 'ALL';
     }
-    updateLedgerFilterPillsUI();
+    if (ledgerFilters.itemId !== 'ALL' && !state.items.some((i) => i.id === ledgerFilters.itemId)) {
+      ledgerFilters.itemId = 'ALL';
+    }
+    updateFilterBadgesAndSummary();
   }
 
   function renderStockPage() {
@@ -2371,19 +2834,12 @@
     $('stockTableWrap').classList.toggle('hidden', !hasItems);
     $('stockCardsList').classList.toggle('hidden', !hasItems);
     $('stockEmptyState').classList.toggle('hidden', hasItems);
-    $('stockCategoryChips').classList.toggle('hidden', !hasItems);
+    updateFilterBadgesAndSummary();
     if (!hasItems) return;
 
     const query = $('stockSearch').value.trim();
     if ($('btnClearStockSearch')) $('btnClearStockSearch').classList.toggle('hidden', !query);
-    const catFilter = $('stockCategoryFilter').value;
-    const statusFilter = $('stockStatusFilter').value;
-    const sortMode = $('stockSort').value;
-
-    renderCategoryChipsBar($('stockCategoryChips'), catFilter, (cat) => {
-      $('stockCategoryFilter').value = cat;
-      renderStockPage();
-    });
+    const { category: catFilter, status: statusFilter, sort: sortMode } = stockFilters;
 
     const filtered = state.items.filter((it) => {
       const itemCat = String(it.category || 'General');
@@ -2397,32 +2853,28 @@
     });
 
     let list;
-    if (query || sortMode === 'name') {
+    if (query || sortMode === 'nameAsc' || sortMode === 'nameDesc') {
       list = smartAlphabetSearch(
         filtered,
         query,
         (it) => it.name,
         (it) => `${it.name} ${it.sku || ''} ${it.category || ''} ${it.location || ''}`,
-        stockSortDir
+        sortMode === 'nameDesc' ? 'desc' : 'asc'
       );
     } else {
       list = filtered.slice().sort((a, b) => {
-        if (sortMode === 'stockDesc') return b.stock - a.stock;
-        if (sortMode === 'valueDesc') return b.stock * b.buyPrice - a.stock * a.buyPrice;
-        const aLow = a.stock <= a.minStock ? (a.stock <= 0 ? 0 : 1) : 2;
-        const bLow = b.stock <= b.minStock ? (b.stock <= 0 ? 0 : 1) : 2;
-        if (aLow !== bLow) return aLow - bLow;
-        const cmp = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-        return stockSortDir === 'desc' ? -cmp : cmp;
+        if (sortMode === 'stockAsc') return Number(a.stock || 0) - Number(b.stock || 0);
+        if (sortMode === 'stockDesc') return Number(b.stock || 0) - Number(a.stock || 0);
+        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
       });
     }
 
     if (list.length === 0) {
       $('stockTableBody').innerHTML = `
         <tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">
-          Koi matching item nahi mila. Search ya filter badal kar dekhein.
+          ${esc(t('noMatchMsg'))}
         </td></tr>`;
-      $('stockCardsList').innerHTML = `<div class="m-empty-card">Koi matching item nahi mila.</div>`;
+      $('stockCardsList').innerHTML = `<div class="m-empty-card">${esc(t('noMatchMsg'))}</div>`;
       return;
     }
 
@@ -2436,11 +2888,11 @@
         if (it.stock <= 0 && Number(it.looseStock || 0) <= 0) {
           badgeCls = 'stock-zero';
           rowCls = 'row-out';
-          statusNote = 'Khatam!';
+          statusNote = t('statusOut');
         } else if (it.stock <= it.minStock && Number(it.looseStock || 0) === 0) {
           badgeCls = 'stock-low';
           rowCls = 'row-low';
-          statusNote = `Low (Min ${fmtNum(it.minStock)})`;
+          statusNote = `${t('statusLow')} (Min ${fmtNum(it.minStock)})`;
         }
 
         return `
@@ -2457,15 +2909,15 @@
               <div class="item-meta">${esc(statusNote)}</div>
             </td>
             <td class="num">
-              <div>Kharid: ${fmtMoney(it.buyPrice)}</div>
-              <div class="item-meta">Bikri: ${fmtMoney(it.sellPrice)}</div>
+              <div>${esc(t('colPurchaseAmt').replace(' (₹)', ''))}: ${fmtMoney(it.buyPrice)}</div>
+              <div class="item-meta">${esc(t('lblSalesWord'))}: ${fmtMoney(it.sellPrice)}</div>
             </td>
             <td class="num"><strong>${fmtMoney(stockVal)}</strong></td>
             <td class="actions-col">
               <div class="row-actions">
-                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}">+ Aaya</button>
-                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}">− Bika</button>
-                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="Hisaab">📒</button>
+                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}">${esc(t('btnInShort'))}</button>
+                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}">${esc(t('btnOutShort'))}</button>
+                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="${esc(t('navLedger'))}">📒</button>
                 <button class="icon-btn" type="button" data-edit-item="${esc(it.id)}" title="Edit">✏️</button>
                 <button class="icon-btn del" type="button" data-delete-item="${esc(it.id)}" title="Delete">🗑</button>
               </div>
@@ -2504,26 +2956,26 @@
 
             <div class="m-card-stats">
               <div>
-                <div class="m-stat-label">Total Aaya</div>
+                <div class="m-stat-label">${esc(t('colTotalIn'))}</div>
                 <div class="m-stat-val text-in">+${fmtNum(totals.totalIn)} ${esc(it.unit)}</div>
               </div>
               <div>
-                <div class="m-stat-label">Total Bika</div>
+                <div class="m-stat-label">${esc(t('colTotalOut'))}</div>
                 <div class="m-stat-val text-out">−${fmtNum(totals.totalOut)} ${esc(it.unit)}</div>
               </div>
               <div>
-                <div class="m-stat-label">Kharid / Bikri</div>
+                <div class="m-stat-label">${esc(t('lblBuySell'))}</div>
                 <div class="m-stat-val">${fmtMoney(it.buyPrice)} / ${fmtMoney(it.sellPrice)}</div>
               </div>
             </div>
 
             <div class="m-card-actions">
               <div class="m-card-actions-left">
-                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}">+ Aaya</button>
-                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}">− Bika</button>
+                <button class="icon-btn in" type="button" data-quick-in="${esc(it.id)}">${esc(t('btnInShort'))}</button>
+                <button class="icon-btn out" type="button" data-quick-out="${esc(it.id)}">${esc(t('btnOutShort'))}</button>
               </div>
               <div class="m-card-actions-right">
-                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="Hisaab">📒</button>
+                <button class="icon-btn" type="button" data-view-ledger="${esc(it.id)}" title="${esc(t('navLedger'))}">📒</button>
                 <button class="icon-btn" type="button" data-edit-item="${esc(it.id)}" title="Edit">✏️</button>
                 <button class="icon-btn del" type="button" data-delete-item="${esc(it.id)}" title="Delete">🗑</button>
               </div>
@@ -2533,229 +2985,35 @@
       .join('');
   }
 
-  function fmtShortDisplayDate(isoStr) {
-    if (!isoStr) return '';
-    try {
-      const [y, m, d] = isoStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    } catch {
-      return isoStr;
-    }
-  }
-
-  function isoDateOffset(daysOffset) {
-    const d = new Date(Date.now() + daysOffset * 86400000);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-      d.getDate()
-    ).padStart(2, '0')}`;
-  }
-
-  function getPresetDateBounds(preset) {
-    const now = new Date();
-    const today = todayStr();
-    if (preset === 'today') return { from: today, to: today, label: `Today (${fmtShortDisplayDate(today).slice(0, 6)})` };
-    if (preset === 'yesterday') {
-      const yest = isoDateOffset(-1);
-      return { from: yest, to: yest, label: `Yesterday (${fmtShortDisplayDate(yest).slice(0, 6)})` };
-    }
-    if (preset === '7days') {
-      const start = isoDateOffset(-6);
-      return { from: start, to: today, label: 'Last 7 Days' };
-    }
-    if (preset === 'this_month') {
-      const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-      return { from: start, to: today, label: 'This Month' };
-    }
-    if (preset === 'last_month') {
-      const prevStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const prevEnd = new Date(now.getFullYear(), now.getMonth(), 0);
-      const fmt = (d) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      return { from: fmt(prevStart), to: fmt(prevEnd), label: 'Last Month' };
-    }
-    return { from: '', to: '', label: 'All Dates' };
-  }
-
-  function updateLedgerFilterPillsUI() {
-    const typePill = $('pillLedgerType');
-    const catPill = $('pillLedgerCategory');
-    const itemPill = $('pillLedgerItem');
-    const datePill = $('pillLedgerDateRange');
-    const resetBtn = $('btnClearLedgerFilters');
-    if (!typePill || !catPill || !itemPill || !datePill) return;
-
-    const tVal = $('ledgerTypeFilter').value || 'ALL';
-    const cVal = $('ledgerCategoryFilter').value || 'ALL';
-    const iVal = $('ledgerItemFilter').value || 'ALL';
-    const fDate = $('ledgerFromDate').value || '';
-    const toDate = $('ledgerToDate').value || '';
-    const q = $('ledgerSearch').value.trim();
-
-    typePill.textContent =
-      tVal === 'IN' ? 'Sirf Maal Aaya ▾' : tVal === 'OUT' ? 'Sirf Maal Bika ▾' : 'Aaya / Bika ▾';
-    typePill.classList.toggle('active', tVal !== 'ALL');
-
-    catPill.textContent = cVal === 'ALL' ? 'Category ▾' : `${cVal} ▾`;
-    catPill.classList.toggle('active', cVal !== 'ALL');
-
-    const pickedItem = state.items.find((it) => it.id === iVal);
-    itemPill.textContent = pickedItem ? `${pickedItem.name} ▾` : 'Item ▾';
-    itemPill.classList.toggle('active', Boolean(pickedItem));
-
-    if (ledgerDatePreset === 'custom' && (fDate || toDate)) {
-      const fShort = fDate ? fmtShortDisplayDate(fDate).slice(0, 6) : '...';
-      const tShort = toDate ? fmtShortDisplayDate(toDate).slice(0, 6) : '...';
-      datePill.textContent = `${fShort} - ${tShort} ▾`;
-      datePill.classList.add('active');
-    } else if (ledgerDatePreset !== 'all') {
-      const bounds = getPresetDateBounds(ledgerDatePreset);
-      datePill.textContent = `${bounds.label} ▾`;
-      datePill.classList.add('active');
-    } else if (fDate || toDate) {
-      datePill.textContent = `${fDate || '...'} - ${toDate || '...'} ▾`;
-      datePill.classList.add('active');
-    } else {
-      datePill.textContent = 'All Dates ▾';
-      datePill.classList.remove('active');
-    }
-
-    const anyFilter = Boolean(q || tVal !== 'ALL' || cVal !== 'ALL' || iVal !== 'ALL' || fDate || toDate);
-    if (resetBtn) resetBtn.classList.toggle('hidden', !anyFilter);
-  }
-
-  function openLedgerDateSheet() {
-    const today = todayStr();
-    const yesterday = isoDateOffset(-1);
-    const bounds7 = getPresetDateBounds('7days');
-    const boundsMonth = getPresetDateBounds('this_month');
-    const boundsLastMonth = getPresetDateBounds('last_month');
-
-    $('lblPresetTodayDate').textContent = fmtShortDisplayDate(today);
-    $('lblPresetYesterdayDate').textContent = fmtShortDisplayDate(yesterday);
-    $('lblPreset7Days').textContent = `${fmtShortDisplayDate(bounds7.from).slice(0, 6)} – ${fmtShortDisplayDate(bounds7.to).slice(0, 6)}`;
-    $('lblPresetThisMonth').textContent = `${fmtShortDisplayDate(boundsMonth.from).slice(0, 6)} – ${fmtShortDisplayDate(boundsMonth.to).slice(0, 6)}`;
-    $('lblPresetLastMonth').textContent = `${fmtShortDisplayDate(boundsLastMonth.from).slice(0, 6)} – ${fmtShortDisplayDate(boundsLastMonth.to).slice(0, 6)}`;
-
-    document.querySelectorAll('input[name="ledgerDatePreset"]').forEach((r) => {
-      r.checked = r.value === ledgerDatePreset;
-    });
-    $('ledgerCustomDateBox').classList.toggle('hidden', ledgerDatePreset !== 'custom');
-    $('customRangeFrom').value = $('ledgerFromDate').value || today;
-    $('customRangeTo').value = $('ledgerToDate').value || today;
-    $('ledgerDateSheet').classList.remove('hidden');
-  }
-
-  function closeLedgerDateSheet() {
-    $('ledgerDateSheet').classList.add('hidden');
-  }
-
-  function renderLedgerPickerOptions() {
-    const q = $('ledgerFilterSheetSearch').value.trim();
-    if ($('btnClearLedgerPickerSearch')) {
-      $('btnClearLedgerPickerSearch').classList.toggle('hidden', !q);
-    }
-
-    const optsEl = $('ledgerFilterSheetOptions');
-    if (ledgerPickerMode === 'type') {
-      const current = $('ledgerTypeFilter').value || 'ALL';
-      const choices = [
-        { val: 'ALL', label: 'Sabhi (Aaya + Bika)' },
-        { val: 'IN', label: '+ Sirf Maal Aaya (Stock In)' },
-        { val: 'OUT', label: '− Sirf Maal Bika (Stock Out)' },
-      ];
-      optsEl.innerHTML = choices
-        .map(
-          (c) => `
-          <button type="button" class="sheet-picker-opt${current === c.val ? ' active' : ''}" data-pick-val="${esc(c.val)}">
-            <span>${esc(c.label)}</span>
-            ${current === c.val ? '<span class="opt-check">✓</span>' : ''}
-          </button>`
-        )
-        .join('');
-      return;
-    }
-
-    if (ledgerPickerMode === 'category') {
-      const current = $('ledgerCategoryFilter').value || 'ALL';
-      const cats = smartAlphabetSearch(getAllCategories(), q, (c) => c, (c) => c, ledgerPickerSortDir);
-      optsEl.innerHTML =
-        `<button type="button" class="sheet-picker-opt${current === 'ALL' ? ' active' : ''}" data-pick-val="ALL">
-          <span>Sabhi Categories</span>${current === 'ALL' ? '<span class="opt-check">✓</span>' : ''}
-        </button>` +
-        cats
-          .map(
-            (c) => `
-            <button type="button" class="sheet-picker-opt${current === c ? ' active' : ''}" data-pick-val="${esc(c)}">
-              <span>${esc(c)}</span>${current === c ? '<span class="opt-check">✓</span>' : ''}
-            </button>`
-          )
-          .join('');
-      return;
-    }
-
-    const current = $('ledgerItemFilter').value || 'ALL';
-    const items = smartAlphabetSearch(
-      state.items,
-      q,
-      (it) => it.name,
-      (it) => `${it.name} ${it.category || ''} ${it.sku || ''}`,
-      ledgerPickerSortDir
-    );
-    optsEl.innerHTML =
-      `<button type="button" class="sheet-picker-opt${current === 'ALL' ? ' active' : ''}" data-pick-val="ALL">
-        <span>Sabhi Items</span>${current === 'ALL' ? '<span class="opt-check">✓</span>' : ''}
-      </button>` +
-      items
-        .map(
-          (it) => `
-          <button type="button" class="sheet-picker-opt${current === it.id ? ' active' : ''}" data-pick-val="${esc(it.id)}">
-            <span>${esc(it.name)} <small style="color:var(--text-muted);">(${esc(formatStockDisplay(it))})</small></span>
-            ${current === it.id ? '<span class="opt-check">✓</span>' : ''}
-          </button>`
-        )
-        .join('');
-  }
-
-  function openLedgerFilterSheet(mode) {
-    ledgerPickerMode = mode;
-    $('ledgerFilterSheetTitle').textContent =
-      mode === 'type'
-        ? 'Filter: Aaya / Bika'
-        : mode === 'category'
-        ? 'Filter: Category Chunein'
-        : 'Filter: Item Chunein (A-Z)';
-    $('ledgerFilterSheetSearchWrap').classList.toggle('hidden', mode === 'type');
-    $('ledgerFilterSheetSearch').value = '';
-    renderLedgerPickerOptions();
-    $('ledgerFilterSheet').classList.remove('hidden');
-  }
-
-  function closeLedgerFilterSheet() {
-    $('ledgerFilterSheet').classList.add('hidden');
-  }
-
   function getFilteredLedger() {
     const q = $('ledgerSearch').value.trim();
     if ($('btnClearLedgerSearch')) $('btnClearLedgerSearch').classList.toggle('hidden', !q);
-    const type = $('ledgerTypeFilter').value;
-    const catFilter = $('ledgerCategoryFilter')?.value || 'ALL';
-    const itemId = $('ledgerItemFilter').value;
-    const fromDate = $('ledgerFromDate').value;
-    const toDate = $('ledgerToDate').value;
-    updateLedgerFilterPillsUI();
+    updateFilterBadgesAndSummary();
+
+    const { type, category: catFilter, itemId, datePreset, fromDate: customFrom, toDate: customTo, sort } =
+      ledgerFilters;
+    let fromDate = '';
+    let toDate = '';
+    if (datePreset === 'custom') {
+      fromDate = customFrom;
+      toDate = customTo;
+    } else if (datePreset !== 'all') {
+      const b = getPresetDateBounds(datePreset, 'ledger');
+      fromDate = b.from;
+      toDate = b.to;
+    }
 
     const itemCatMap = new Map(state.items.map((it) => [it.id, String(it.category || 'General')]));
 
-    const base = state.transactions.filter((t) => {
-      if (type !== 'ALL' && t.type !== type) return false;
-      if (itemId !== 'ALL' && t.itemId !== itemId) return false;
+    const base = state.transactions.filter((tx) => {
+      if (type !== 'ALL' && tx.type !== type) return false;
+      if (itemId !== 'ALL' && tx.itemId !== itemId) return false;
       if (catFilter !== 'ALL') {
-        const tCat = itemCatMap.get(t.itemId) || 'General';
+        const tCat = itemCatMap.get(tx.itemId) || 'General';
         if (tCat !== catFilter) return false;
       }
-      if (fromDate && t.date < fromDate) return false;
-      if (toDate && t.date > toDate) return false;
+      if (fromDate && tx.date < fromDate) return false;
+      if (toDate && tx.date > toDate) return false;
       return true;
     });
 
@@ -2763,12 +3021,24 @@
       return smartAlphabetSearch(
         base,
         q,
-        (t) => t.itemName,
-        (t) => `${t.itemName} ${t.party} ${t.note} ${t.date}`,
-        ledgerSortDir
+        (tx) => tx.itemName,
+        (tx) => `${tx.itemName} ${tx.party} ${tx.note} ${tx.date}`,
+        sort === 'nameDesc' ? 'desc' : 'asc'
       );
     }
-    return base;
+
+    const sorted = base.slice();
+    if (sort === 'oldest') {
+      sorted.reverse();
+    } else if (sort === 'nameAsc' || sort === 'nameDesc') {
+      sorted.sort((a, b) => {
+        const c = String(a.itemName || '').localeCompare(String(b.itemName || ''), undefined, {
+          sensitivity: 'base',
+        });
+        return sort === 'nameDesc' ? -c : c;
+      });
+    }
+    return sorted;
   }
 
   function renderLedgerPage() {
@@ -2801,135 +3071,116 @@
     }
 
     $('ledgerTableBody').innerHTML = rows
-      .map((t) => {
-        const isIn = t.type === 'IN';
-        const timeStr = t.createdAt
-          ? new Date(t.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      .map((tx) => {
+        const isIn = tx.type === 'IN';
+        const timeStr = tx.createdAt
+          ? new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
           : '';
         return `
           <tr>
             <td>
-              <div><strong>${esc(t.date)}</strong></div>
+              <div><strong>${esc(tx.date)}</strong></div>
               <div class="item-meta">${esc(timeStr)}</div>
             </td>
             <td>
               <span class="pill ${isIn ? 'pill-in' : 'pill-out'}">
-                ${isIn ? '+ Maal Aaya' : '− Maal Bika'}
+                ${esc(isIn ? t('btnInPill') : t('btnOutPill'))}
               </span>
             </td>
-            <td><strong>${esc(t.itemName)}</strong></td>
+            <td><strong>${esc(tx.itemName)}</strong></td>
             <td class="num ${isIn ? 'text-in' : 'text-out'}">
-              <strong>${isIn ? '+' : '−'}${esc(fmtTxnQtyDisplay(t))}</strong>
+              <strong>${isIn ? '+' : '−'}${esc(fmtTxnQtyDisplay(tx))}</strong>
             </td>
             <td class="num">
-              <div><strong>${fmtMoney(t.total)}</strong></div>
-              <div class="item-meta">@ ${fmtMoney(t.rate)}/${esc(t.unit)}</div>
+              <div><strong>${fmtMoney(tx.total)}</strong></div>
+              <div class="item-meta">@ ${fmtMoney(tx.rate)}/${esc(tx.unit)}</div>
             </td>
             <td class="num">
-              <span class="pill pill-neutral">${fmtNum(t.beforeStock)} → ${fmtNum(t.afterStock)}</span>
+              <span class="pill pill-neutral">${fmtNum(tx.beforeStock)} → ${fmtNum(tx.afterStock)}</span>
             </td>
             <td>
-              <div>${esc(t.party || '—')}</div>
-              ${t.note ? `<div class="item-meta">${esc(t.note)}</div>` : ''}
+              <div>${esc(tx.party || '—')}</div>
+              ${tx.note ? `<div class="item-meta">${esc(tx.note)}</div>` : ''}
             </td>
             <td class="actions-col">
-              <button class="icon-btn del" type="button" data-delete-txn="${esc(t.id)}">Undo</button>
+              <button class="icon-btn del" type="button" data-delete-txn="${esc(tx.id)}">${esc(t('colUndo'))}</button>
             </td>
           </tr>`;
       })
       .join('');
 
     $('ledgerCardsList').innerHTML = rows
-      .map((t) => {
-        const isIn = t.type === 'IN';
+      .map((tx) => {
+        const isIn = tx.type === 'IN';
         return `
           <article class="m-card">
             <div class="m-card-top">
               <div>
-                <div class="m-card-title">${esc(t.itemName)}</div>
-                <div class="m-card-sub">${esc(t.date)}${t.party ? ` · ${esc(t.party)}` : ''}</div>
+                <div class="m-card-title">${esc(tx.itemName)}</div>
+                <div class="m-card-sub">${esc(tx.date)}${tx.party ? ` · ${esc(tx.party)}` : ''}</div>
               </div>
               <span class="pill ${isIn ? 'pill-in' : 'pill-out'}">
-                ${isIn ? '+' : '−'}${esc(fmtTxnQtyDisplay(t))}
+                ${isIn ? '+' : '−'}${esc(fmtTxnQtyDisplay(tx))}
               </span>
             </div>
 
             <div class="m-card-stats">
               <div>
-                <div class="m-stat-label">Amount</div>
-                <div class="m-stat-val">${fmtMoney(t.total)}</div>
+                <div class="m-stat-label">${esc(t('lblAmount'))}</div>
+                <div class="m-stat-val">${fmtMoney(tx.total)}</div>
               </div>
               <div>
-                <div class="m-stat-label">Rate</div>
-                <div class="m-stat-val">${fmtMoney(t.rate)}/${esc(t.unit)}</div>
+                <div class="m-stat-label">${esc(t('lblRate'))}</div>
+                <div class="m-stat-val">${fmtMoney(tx.rate)}/${esc(tx.unit)}</div>
               </div>
               <div>
-                <div class="m-stat-label">Stock Balance</div>
-                <div class="m-stat-val">${fmtNum(t.beforeStock)} → ${fmtNum(t.afterStock)}</div>
+                <div class="m-stat-label">${esc(t('colBalance'))}</div>
+                <div class="m-stat-val">${fmtNum(tx.beforeStock)} → ${fmtNum(tx.afterStock)}</div>
               </div>
             </div>
 
             <div class="m-card-actions">
-              <span class="m-card-sub">${esc(t.note || '—')}</span>
-              <button class="icon-btn del" type="button" data-delete-txn="${esc(t.id)}">Undo</button>
+              <span class="m-card-sub">${esc(tx.note || '—')}</span>
+              <button class="icon-btn del" type="button" data-delete-txn="${esc(tx.id)}">${esc(t('colUndo'))}</button>
             </div>
           </article>`;
       })
       .join('');
   }
 
-  function getPeriodStartDate(period) {
-    const now = new Date();
-    if (period === 'today') return todayStr();
-    if (period === '7days') {
-      const d = new Date(now.getTime() - 6 * 86400000);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
+  function getReportDateBounds() {
+    if (reportFilters.datePreset === 'custom') {
+      return { from: reportFilters.fromDate || '', to: reportFilters.toDate || '' };
     }
-    if (period === 'month') {
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-    }
-    return '';
+    return getPresetDateBounds(reportFilters.datePreset, 'report');
   }
 
   function computeReportData(catFilter = 'ALL', query = '') {
-    const startDate = getPeriodStartDate(reportPeriod);
+    const { from: startDate, to: endDate } = getReportDateBounds();
+    const moveType = reportFilters.type || 'ALL';
     const filtered = state.items.filter(
       (it) => catFilter === 'ALL' || String(it.category || 'General') === catFilter
     );
-    const items = query
-      ? smartAlphabetSearch(
-          filtered,
-          query,
-          (it) => it.name,
-          (it) => `${it.name} ${it.category || ''} ${it.location || ''} ${it.sku || ''}`,
-          reportSortDir
-        )
-      : filtered.slice().sort((a, b) => {
-          const catCmp = String(a.category || 'General').localeCompare(String(b.category || 'General'));
-          if (catCmp !== 0) return catCmp;
-          const nameCmp = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-          return reportSortDir === 'desc' ? -nameCmp : nameCmp;
-        });
 
     const catMap = new Map();
-    const rows = items.map((it) => {
+    const rows = filtered.map((it) => {
       const cat = String(it.category || 'General');
       let pInQty = 0;
       let pOutQty = 0;
       let pInAmt = 0;
       let pOutAmt = 0;
 
-      for (const t of state.transactions) {
-        if (t.itemId !== it.id) continue;
-        if (startDate && t.date < startDate) continue;
-        if (t.type === 'IN') {
-          pInQty += Number(t.qty || 0);
-          pInAmt += Number(t.total || 0);
+      for (const tx of state.transactions) {
+        if (tx.itemId !== it.id) continue;
+        if (startDate && tx.date < startDate) continue;
+        if (endDate && tx.date > endDate) continue;
+        if (moveType !== 'ALL' && tx.type !== moveType) continue;
+        if (tx.type === 'IN') {
+          pInQty += Number(tx.qty || 0);
+          pInAmt += Number(tx.total || 0);
         } else {
-          pOutQty += Number(t.qty || 0);
-          pOutAmt += Number(t.total || 0);
+          pOutQty += Number(tx.qty || 0);
+          pOutAmt += Number(tx.total || 0);
         }
       }
 
@@ -2943,37 +3194,54 @@
       sum.salesAmt += pOutAmt;
       sum.purchaseAmt += pInAmt;
 
-      let badge = '<span class="pill pill-in">Stock OK</span>';
-      if (it.stock <= 0) badge = '<span class="pill pill-danger">Khatam (0)</span>';
-      else if (it.stock <= it.minStock) badge = '<span class="pill pill-out">Low Stock</span>';
+      let badge = `<span class="pill pill-in">${esc(t('statusOk'))}</span>`;
+      if (it.stock <= 0 && Number(it.looseStock || 0) <= 0) {
+        badge = `<span class="pill pill-danger">${esc(t('statusOut'))}</span>`;
+      } else if (it.stock <= it.minStock && Number(it.looseStock || 0) === 0) {
+        badge = `<span class="pill pill-out">${esc(t('statusLow'))}</span>`;
+      }
 
       return { it, cat, pInQty, pOutQty, pInAmt, pOutAmt, stockVal, badge };
     });
 
+    let orderedRows;
+    if (query) {
+      orderedRows = smartAlphabetSearch(
+        rows,
+        query,
+        (r) => r.it.name,
+        (r) => `${r.it.name} ${r.cat} ${r.it.location || ''} ${r.it.sku || ''}`,
+        reportFilters.sort === 'nameDesc' ? 'desc' : 'asc'
+      );
+    } else if (reportFilters.sort === 'valueDesc') {
+      orderedRows = rows.slice().sort((a, b) => b.stockVal - a.stockVal);
+    } else if (reportFilters.sort === 'salesDesc') {
+      orderedRows = rows.slice().sort((a, b) => b.pOutAmt - a.pOutAmt);
+    } else if (reportFilters.sort === 'nameDesc') {
+      orderedRows = rows.slice().sort((a, b) => b.it.name.localeCompare(a.it.name, undefined, { sensitivity: 'base' }));
+    } else {
+      orderedRows = rows.slice().sort((a, b) => a.it.name.localeCompare(b.it.name, undefined, { sensitivity: 'base' }));
+    }
+
     return {
-      rows,
+      rows: orderedRows,
       categorySummaries: [...catMap.values()].sort((a, b) => a.category.localeCompare(b.category)),
     };
   }
 
   function renderReportPage() {
-    renderCategoryChipsBar($('reportCategoryChips'), reportCategoryFilter, (cat) => {
-      reportCategoryFilter = cat;
-      if (cat !== 'ALL') $('reportExportScope').value = 'SELECTED';
-      renderReportPage();
-    });
+    updateFilterBadgesAndSummary();
 
     if (state.items.length === 0) {
       $('categorySummarySection').classList.add('hidden');
       $('reportTableBody').innerHTML = `
         <tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">
-          Report dekhne ke liye pehle items add karein.
+          ${esc(t('emptyGodownDesc'))}
         </td></tr>`;
-      $('reportCardsList').innerHTML = `<div class="m-empty-card">Report dekhne ke liye pehle items add karein.</div>`;
+      $('reportCardsList').innerHTML = `<div class="m-empty-card">${esc(t('emptyGodownDesc'))}</div>`;
       return;
     }
 
-    // Category-Wise Summary always computes across ALL categories (or highlighted if filtered)
     const fullSummary = computeReportData('ALL').categorySummaries;
     $('categorySummarySection').classList.remove('hidden');
     $('categorySummaryGrid').innerHTML = fullSummary
@@ -2982,11 +3250,11 @@
         <div class="cat-sum-item">
           <div class="cat-sum-title">
             <span>${esc(s.category)}</span>
-            <span class="cat-sum-count">${s.itemCount} items</span>
+            <span class="cat-sum-count">${s.itemCount} ${esc(t('kpiItemsCount'))}</span>
           </div>
           <div class="cat-sum-metrics">
-            <div>Stock Value<strong>${fmtMoney(s.stockValue)}</strong></div>
-            <div>Bikri (Sales)<strong>${fmtMoney(s.salesAmt)}</strong></div>
+            <div>${esc(t('kpiStockValue'))}<strong>${fmtMoney(s.stockValue)}</strong></div>
+            <div>${esc(t('lblSalesWord'))}<strong>${fmtMoney(s.salesAmt)}</strong></div>
           </div>
         </div>`
       )
@@ -2994,23 +3262,21 @@
 
     const reportQuery = $('reportSearch') ? $('reportSearch').value.trim() : '';
     if ($('btnClearReportSearch')) $('btnClearReportSearch').classList.toggle('hidden', !reportQuery);
-    const { rows: rowsData } = computeReportData(reportCategoryFilter, reportQuery);
-    const scope = $('reportExportScope').value;
+    const { rows: rowsData } = computeReportData(reportFilters.category, reportQuery);
 
-    let tableHtml = '';
-    let lastCat = '';
-    for (const row of rowsData) {
-      if (scope === 'GROUPED' && reportCategoryFilter === 'ALL' && !reportQuery && row.cat !== lastCat) {
-        lastCat = row.cat;
-        tableHtml += `
-          <tr class="report-cat-group-row">
-            <td colspan="8">📂 Category: ${esc(row.cat)}</td>
-          </tr>`;
-      }
-      const { it, pInQty, pOutQty, pInAmt, pOutAmt, badge } = row;
-      tableHtml += `
+    if (rowsData.length === 0) {
+      $('reportTableBody').innerHTML = `
+        <tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">
+          ${esc(t('noMatchMsg'))}
+        </td></tr>`;
+      $('reportCardsList').innerHTML = `<div class="m-empty-card">${esc(t('noMatchMsg'))}</div>`;
+      return;
+    }
+
+    $('reportTableBody').innerHTML = rowsData
+      .map(({ it, cat, pInQty, pOutQty, pInAmt, pOutAmt, badge }) => `
         <tr>
-          <td><strong>${esc(it.name)}</strong><div class="item-meta">${esc(row.cat)}</div></td>
+          <td><strong>${esc(it.name)}</strong><div class="item-meta">${esc(cat)}</div></td>
           <td><span class="location-tag">${esc(it.location)}</span></td>
           <td class="num text-in"><strong>+${fmtNum(pInQty)}</strong> ${esc(it.unit)}</td>
           <td class="num text-out"><strong>−${fmtNum(pOutQty)}</strong> ${esc(it.unit)}</td>
@@ -3018,9 +3284,8 @@
           <td class="num">${fmtMoney(pOutAmt)}</td>
           <td class="num"><strong>${esc(formatStockDisplay(it))}</strong></td>
           <td>${badge}</td>
-        </tr>`;
-    }
-    $('reportTableBody').innerHTML = tableHtml;
+        </tr>`)
+      .join('');
 
     $('reportCardsList').innerHTML = rowsData
       .map(
@@ -3035,23 +3300,321 @@
             </div>
             <div class="m-card-stats">
               <div>
-                <div class="m-stat-label">Period Aaya</div>
+                <div class="m-stat-label">${esc(t('colPeriodIn'))}</div>
                 <div class="m-stat-val text-in">+${fmtNum(pInQty)} ${esc(it.unit)}</div>
                 <div class="m-stat-label">${fmtMoney(pInAmt)}</div>
               </div>
               <div>
-                <div class="m-stat-label">Period Bika</div>
+                <div class="m-stat-label">${esc(t('colPeriodOut'))}</div>
                 <div class="m-stat-val text-out">−${fmtNum(pOutQty)} ${esc(it.unit)}</div>
                 <div class="m-stat-label">${fmtMoney(pOutAmt)}</div>
               </div>
               <div>
-                <div class="m-stat-label">Godown Stock</div>
+                <div class="m-stat-label">${esc(t('colCurrentStock'))}</div>
                 <div class="m-stat-val">${esc(formatStockDisplay(it))}</div>
               </div>
             </div>
           </article>`
       )
       .join('');
+  }
+
+  // --- Unified Filter Bottom Sheet (Stock / Ledger / Reports) ---
+
+  function renderChipOptions(field, options, activeVal) {
+    return options
+      .map(
+        (opt) => `
+        <button type="button" class="uf-chip${activeVal === opt.value ? ' active' : ''}" data-uf-field="${esc(
+          field
+        )}" data-uf-val="${esc(opt.value)}">
+          ${esc(opt.label)}
+        </button>`
+      )
+      .join('');
+  }
+
+  function renderUnifiedFilterBody() {
+    const bodyEl = $('unifiedFilterBody');
+    if (!bodyEl) return;
+    const allCats = getAllCategories();
+
+    if (activeFilterTarget === 'ledger') {
+      const sortedItems = smartAlphabetSearch(state.items, '', (i) => i.name, (i) => i.name, 'asc');
+      const isCustom = draftFilters.datePreset === 'custom';
+      bodyEl.innerHTML = `
+        <div class="uf-section">
+          <div class="uf-section-label">${esc(t('colType'))}</div>
+          <div class="uf-chip-grid">
+            ${renderChipOptions(
+              'type',
+              [
+                { value: 'ALL', label: t('lblAllInOut') },
+                { value: 'IN', label: t('lblStockInOnly') },
+                { value: 'OUT', label: t('lblStockOutOnly') },
+              ],
+              draftFilters.type
+            )}
+          </div>
+        </div>
+        <div class="uf-section">
+          <div class="uf-section-label">${esc(t('lblCategory'))}</div>
+          <select class="uf-select" data-uf-select="category">
+            <option value="ALL">${esc(t('lblAllCategories'))}</option>
+            ${allCats
+              .map(
+                (c) =>
+                  `<option value="${esc(c)}"${draftFilters.category === c ? ' selected' : ''}>${esc(c)}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="uf-section">
+          <div class="uf-section-label">${esc(t('colItem'))}</div>
+          <select class="uf-select" data-uf-select="itemId">
+            <option value="ALL">${esc(t('lblAllItems'))}</option>
+            ${sortedItems
+              .map(
+                (i) =>
+                  `<option value="${esc(i.id)}"${draftFilters.itemId === i.id ? ' selected' : ''}>${esc(
+                    i.name
+                  )}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+        <div class="uf-section">
+          <div class="uf-section-label">${esc(t('colDate'))}</div>
+          <div class="uf-chip-grid">
+            ${renderChipOptions(
+              'datePreset',
+              [
+                { value: 'all', label: t('lblAllDates') },
+                { value: 'today', label: t('lblToday') },
+                { value: 'yesterday', label: t('lblYesterday') },
+                { value: 'this_week', label: t('lblThisWeek') },
+                { value: 'this_month', label: t('lblThisMonth') },
+                { value: 'last_month', label: t('lblLastMonth') },
+                { value: 'custom', label: t('lblCustomRange') },
+              ],
+              draftFilters.datePreset
+            )}
+          </div>
+          <div class="custom-date-box${isCustom ? '' : ' hidden'}" id="ufCustomDatesBox">
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="ufFromDate">From</label>
+                <input type="date" id="ufFromDate" value="${esc(draftFilters.fromDate || '')}" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="ufToDate">To</label>
+                <input type="date" id="ufToDate" value="${esc(draftFilters.toDate || '')}" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="uf-section">
+          <div class="uf-section-label">Sort By</div>
+          <div class="uf-chip-grid">
+            ${renderChipOptions(
+              'sort',
+              [
+                { value: 'newest', label: t('lblNewestFirst') },
+                { value: 'oldest', label: t('lblOldestFirst') },
+                { value: 'nameAsc', label: t('lblNameAZ') },
+                { value: 'nameDesc', label: t('lblNameZA') },
+              ],
+              draftFilters.sort
+            )}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    if (activeFilterTarget === 'stock') {
+      bodyEl.innerHTML = `
+        <div class="uf-section">
+          <div class="uf-section-label">${esc(t('lblCategory'))}</div>
+          <div class="uf-chip-grid">
+            ${renderChipOptions(
+              'category',
+              [{ value: 'ALL', label: t('lblAllCategories') }, ...allCats.map((c) => ({ value: c, label: c }))],
+              draftFilters.category
+            )}
+          </div>
+        </div>
+        <div class="uf-section">
+          <div class="uf-section-label">${esc(t('colStatus'))}</div>
+          <div class="uf-chip-grid">
+            ${renderChipOptions(
+              'status',
+              [
+                { value: 'ALL', label: t('lblAllStatus') },
+                { value: 'OK', label: t('lblInStockOnly') },
+                { value: 'LOW', label: t('statusLow') },
+                { value: 'OUT', label: t('statusOut') },
+              ],
+              draftFilters.status
+            )}
+          </div>
+        </div>
+        <div class="uf-section">
+          <div class="uf-section-label">Sort By</div>
+          <div class="uf-chip-grid">
+            ${renderChipOptions(
+              'sort',
+              [
+                { value: 'nameAsc', label: t('lblNameAZ') },
+                { value: 'nameDesc', label: t('lblNameZA') },
+                { value: 'stockAsc', label: t('lblStockLowHigh') },
+                { value: 'stockDesc', label: t('lblStockHighLow') },
+              ],
+              draftFilters.sort
+            )}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // report target
+    const isCustom = draftFilters.datePreset === 'custom';
+    bodyEl.innerHTML = `
+      <div class="uf-section">
+        <div class="uf-section-label">${esc(t('colDate'))}</div>
+        <div class="uf-chip-grid">
+          ${renderChipOptions(
+            'datePreset',
+            [
+              { value: 'today', label: t('lblToday') },
+              { value: 'yesterday', label: t('lblYesterday') },
+              { value: '7days', label: t('period7Days') },
+              { value: 'this_month', label: t('lblThisMonth') },
+              { value: 'last_month', label: t('lblLastMonth') },
+              { value: 'all', label: t('periodAll') },
+              { value: 'custom', label: t('lblCustomRange') },
+            ],
+            draftFilters.datePreset
+          )}
+        </div>
+        <div class="custom-date-box${isCustom ? '' : ' hidden'}" id="ufCustomDatesBox">
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="ufFromDate">From</label>
+              <input type="date" id="ufFromDate" value="${esc(draftFilters.fromDate || '')}" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="ufToDate">To</label>
+              <input type="date" id="ufToDate" value="${esc(draftFilters.toDate || '')}" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="uf-section">
+        <div class="uf-section-label">${esc(t('lblCategory'))}</div>
+        <div class="uf-chip-grid">
+          ${renderChipOptions(
+            'category',
+            [{ value: 'ALL', label: t('lblAllCategories') }, ...allCats.map((c) => ({ value: c, label: c }))],
+            draftFilters.category
+          )}
+        </div>
+      </div>
+      <div class="uf-section">
+        <div class="uf-section-label">${esc(t('colType'))}</div>
+        <div class="uf-chip-grid">
+          ${renderChipOptions(
+            'type',
+            [
+              { value: 'ALL', label: t('lblAllInOut') },
+              { value: 'IN', label: t('lblStockInOnly') },
+              { value: 'OUT', label: t('lblStockOutOnly') },
+            ],
+            draftFilters.type
+          )}
+        </div>
+      </div>
+      <div class="uf-section">
+        <div class="uf-section-label">Sort By</div>
+        <div class="uf-chip-grid">
+          ${renderChipOptions(
+            'sort',
+            [
+              { value: 'nameAsc', label: t('lblNameAZ') },
+              { value: 'nameDesc', label: t('lblNameZA') },
+              { value: 'valueDesc', label: t('lblHighValue') },
+              { value: 'salesDesc', label: t('lblHighSales') },
+            ],
+            draftFilters.sort
+          )}
+        </div>
+      </div>
+    `;
+  }
+
+  function openUnifiedFilterSheet(target) {
+    activeFilterTarget = target;
+    if (target === 'stock') draftFilters = { ...stockFilters };
+    else if (target === 'ledger') draftFilters = { ...ledgerFilters };
+    else draftFilters = { ...reportFilters };
+
+    $('unifiedFilterTitle').textContent = t('filtersTitle');
+    renderUnifiedFilterBody();
+    $('unifiedFilterSheet').classList.remove('hidden');
+  }
+
+  function closeUnifiedFilterSheet() {
+    $('unifiedFilterSheet').classList.add('hidden');
+  }
+
+  function resetTargetFilters(target, shouldRender = true) {
+    if (target === 'stock') {
+      stockFilters.category = 'ALL';
+      stockFilters.status = 'ALL';
+      stockFilters.sort = 'nameAsc';
+      if (shouldRender) renderStockPage();
+    } else if (target === 'ledger') {
+      ledgerFilters.type = 'ALL';
+      ledgerFilters.category = 'ALL';
+      ledgerFilters.itemId = 'ALL';
+      ledgerFilters.datePreset = 'all';
+      ledgerFilters.fromDate = '';
+      ledgerFilters.toDate = '';
+      ledgerFilters.sort = 'newest';
+      if (shouldRender) renderLedgerPage();
+    } else {
+      reportFilters.datePreset = 'today';
+      reportFilters.fromDate = '';
+      reportFilters.toDate = '';
+      reportFilters.category = 'ALL';
+      reportFilters.type = 'ALL';
+      reportFilters.sort = 'nameAsc';
+      if (shouldRender) renderReportPage();
+    }
+  }
+
+  function applyUnifiedFilters() {
+    if (draftFilters.datePreset === 'custom') {
+      const f = $('ufFromDate')?.value || '';
+      const to = $('ufToDate')?.value || '';
+      draftFilters.fromDate = f && to && f > to ? to : f;
+      draftFilters.toDate = f && to && f > to ? f : to;
+    }
+
+    if (activeFilterTarget === 'stock') {
+      Object.assign(stockFilters, draftFilters);
+      closeUnifiedFilterSheet();
+      renderStockPage();
+    } else if (activeFilterTarget === 'ledger') {
+      Object.assign(ledgerFilters, draftFilters);
+      closeUnifiedFilterSheet();
+      renderLedgerPage();
+    } else {
+      Object.assign(reportFilters, draftFilters);
+      closeUnifiedFilterSheet();
+      renderReportPage();
+    }
   }
 
   function renderAll() {
@@ -3071,11 +3634,11 @@
     $('switchIn').className = `type-btn${isIn ? ' active-in' : ''}`;
     $('switchOut').className = `type-btn${!isIn ? ' active-out' : ''}`;
     if ($('txnScanBanner')) $('txnScanBanner').classList.toggle('hidden', !isIn);
-    $('txnModalTitle').textContent = isIn ? 'Maal Aaya (Stock In)' : 'Maal Bika (Stock Out)';
-    $('txnPartyLabel').textContent = isIn ? 'Supplier / Kahan Se Aaya' : 'Customer / Kisko Becha';
-    $('txnParty').placeholder = isIn ? 'e.g. ITC Distributor' : 'e.g. Sharma Kirana / Cash';
+    $('txnModalTitle').textContent = t(isIn ? 'btnStockIn' : 'btnStockOut');
+    $('txnPartyLabel').textContent = t('lblSupplier');
+    $('txnParty').placeholder = isIn ? 'e.g. ITC Distributor' : 'e.g. Sharma Stores / Cash';
     $('txnSubmitBtn').className = `btn ${isIn ? 'btn-in' : 'btn-out'}`;
-    $('txnSubmitBtn').textContent = isIn ? '+ Stock Add Karein' : '− Bikri Save Karein';
+    $('txnSubmitBtn').textContent = isIn ? t('btnInPill') : t('btnOutPill');
     updateTxnItemDetails();
   }
 
@@ -3088,10 +3651,10 @@
       q,
       (it) => it.name,
       (it) => `${it.name} ${it.sku || ''} ${it.category || ''} ${it.location || ''}`,
-      txnSortDir
+      'asc'
     );
     if (!items.length) {
-      select.innerHTML = `<option value="">Koi matching item nahi mila</option>`;
+      select.innerHTML = `<option value="">${esc(t('noMatchMsg'))}</option>`;
       updateTxnItemDetails();
       return;
     }
@@ -3130,7 +3693,9 @@
 
     $('txnUnitLabel').textContent = `(${item.unit}${bulk ? ' + Loose Pcs' : ''})`;
     const packInfo = item.piecesPerUnit > 0 ? ` · 1 ${item.unit} = ${item.piecesPerUnit} Pcs` : '';
-    $('txnItemHint').textContent = `Godown mein abhi: ${formatStockDisplay(item)}${packInfo} | Jagah: ${item.location}`;
+    const stockLbl = currentLang === 'english' ? 'Current Stock' : currentLang === 'hindi' ? 'मौजूदा स्टॉक' : currentLang === 'punjabi' ? 'ਮੌਜੂਦਾ ਸਟਾਕ' : 'Godown mein abhi';
+    const locLbl = t('colLocation');
+    $('txnItemHint').textContent = `${stockLbl}: ${formatStockDisplay(item)}${packInfo} | ${locLbl}: ${item.location}`;
     const defaultRate = txnModalType === 'IN' ? item.buyPrice : item.sellPrice;
     if ($('txnRate').dataset.autoSet !== 'manual') {
       $('txnRate').value = defaultRate || '';
@@ -3233,7 +3798,14 @@
     if (packGroup) {
       packGroup.classList.toggle('hidden', !bulk);
       if (packLabel) {
-        packLabel.textContent = `1 ${unit} mein kitne Pcs hain? (Optional)`;
+        packLabel.textContent =
+          currentLang === 'english'
+            ? `How many Pcs in 1 ${unit}? (Optional)`
+            : currentLang === 'hindi'
+            ? `1 ${unit} में कितने पीस हैं? (वैकल्पिक)`
+            : currentLang === 'punjabi'
+            ? `1 ${unit} ਵਿੱਚ ਕਿੰਨੇ ਪੀਸ ਹਨ? (ਵਿਕਲਪਿਕ)`
+            : `1 ${unit} mein kitne Pcs hain? (Optional)`;
       }
       if (!bulk && $('itemPackSize')) $('itemPackSize').value = '';
     }
@@ -3248,8 +3820,22 @@
     $('itemError').classList.add('hidden');
     if (item) {
       $('editItemId').value = item.id;
-      $('itemModalTitle').textContent = `Edit Item: ${item.name}`;
-      $('itemSubmitBtn').textContent = 'Update Item';
+      $('itemModalTitle').textContent =
+        currentLang === 'english'
+          ? `Edit Item: ${item.name}`
+          : currentLang === 'hindi'
+          ? `आइटम बदलें: ${item.name}`
+          : currentLang === 'punjabi'
+          ? `ਆਈਟਮ ਬਦਲੋ: ${item.name}`
+          : `Edit Item: ${item.name}`;
+      $('itemSubmitBtn').textContent =
+        currentLang === 'english'
+          ? 'Update Item'
+          : currentLang === 'hindi'
+          ? 'अपडेट करें'
+          : currentLang === 'punjabi'
+          ? 'ਅਪਡੇਟ ਕਰੋ'
+          : 'Update Item';
       $('itemName').value = item.name;
       $('itemUnit').value = normalizeUnit(item.unit || 'Pcs');
       syncCategoryInputs(item.category || 'General');
@@ -3262,8 +3848,15 @@
       $('openingStockGroup').classList.add('hidden');
     } else {
       $('editItemId').value = '';
-      $('itemModalTitle').textContent = 'Naya Item Add Karein';
-      $('itemSubmitBtn').textContent = 'Save Item';
+      $('itemModalTitle').textContent = t('btnNewItem');
+      $('itemSubmitBtn').textContent =
+        currentLang === 'english'
+          ? 'Save Item'
+          : currentLang === 'hindi'
+          ? 'आइटम सेव करें'
+          : currentLang === 'punjabi'
+          ? 'ਆਈਟਮ ਸੇਵ ਕਰੋ'
+          : 'Save Item';
       $('itemUnit').value = 'Case';
       syncCategoryInputs('Kirana / Grains');
       if ($('itemPackSize')) $('itemPackSize').value = '';
@@ -3662,8 +4255,7 @@
 
   function exportStockCsv(useReportScope = false) {
     closeMoreSheet();
-    const scope = useReportScope ? $('reportExportScope').value : 'GROUPED';
-    const selectedCat = useReportScope && scope === 'SELECTED' ? reportCategoryFilter : 'ALL';
+    const selectedCat = useReportScope ? reportFilters.category : 'ALL';
 
     const items = state.items
       .filter((it) => selectedCat === 'ALL' || String(it.category || 'General') === selectedCat)
@@ -4202,7 +4794,6 @@
       window.print();
     });
     $('btnReportPrint').addEventListener('click', () => window.print());
-    $('reportExportScope').addEventListener('change', renderReportPage);
 
     $('btnBackupJson').addEventListener('click', () => {
       closeMoreSheet();
@@ -4252,7 +4843,7 @@
     // Low stock shortcuts
     const showLowOnly = () => {
       navigateTo('stock');
-      $('stockStatusFilter').value = 'LOW';
+      stockFilters.status = 'LOW';
       renderStockPage();
     };
     $('btnKpiLowStock').addEventListener('click', showLowOnly);
@@ -4268,35 +4859,18 @@
         renderHomeSearchResults();
       });
     }
-    if ($('btnHomeSortDir')) {
-      $('btnHomeSortDir').addEventListener('click', () => {
-        homeSortDir = homeSortDir === 'asc' ? 'desc' : 'asc';
-        $('btnHomeSortDir').textContent = homeSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
-        renderHomeSearchResults();
-      });
-    }
 
-    // Stock filters & A-Z / Z-A sort toggle
-    ['stockSearch', 'stockCategoryFilter', 'stockStatusFilter', 'stockSort'].forEach((id) => {
-      $(id).addEventListener('input', renderStockPage);
-      $(id).addEventListener('change', renderStockPage);
-    });
+    // Stock search & filter pill trigger
+    $('stockSearch').addEventListener('input', renderStockPage);
     if ($('btnClearStockSearch')) {
       $('btnClearStockSearch').addEventListener('click', () => {
         $('stockSearch').value = '';
         renderStockPage();
       });
     }
-    if ($('btnStockSortDir')) {
-      $('btnStockSortDir').addEventListener('click', () => {
-        stockSortDir = stockSortDir === 'asc' ? 'desc' : 'asc';
-        $('btnStockSortDir').textContent = stockSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
-        $('stockSort').value = 'name';
-        renderStockPage();
-      });
-    }
+    $('btnStockFilterOpen').addEventListener('click', () => openUnifiedFilterSheet('stock'));
 
-    // Ledger integrated search, A-Z toggle, 4 filter pills, & Bottom Sheets
+    // Ledger search & filter pill trigger
     $('ledgerSearch').addEventListener('input', renderLedgerPage);
     if ($('btnClearLedgerSearch')) {
       $('btnClearLedgerSearch').addEventListener('click', () => {
@@ -4304,92 +4878,9 @@
         renderLedgerPage();
       });
     }
-    if ($('btnLedgerSortDir')) {
-      $('btnLedgerSortDir').addEventListener('click', () => {
-        ledgerSortDir = ledgerSortDir === 'asc' ? 'desc' : 'asc';
-        $('btnLedgerSortDir').textContent = ledgerSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
-        renderLedgerPage();
-      });
-    }
+    $('btnLedgerFilterOpen').addEventListener('click', () => openUnifiedFilterSheet('ledger'));
 
-    $('pillLedgerType').addEventListener('click', () => openLedgerFilterSheet('type'));
-    $('pillLedgerCategory').addEventListener('click', () => openLedgerFilterSheet('category'));
-    $('pillLedgerItem').addEventListener('click', () => openLedgerFilterSheet('item'));
-    $('pillLedgerDateRange').addEventListener('click', openLedgerDateSheet);
-
-    $('btnCloseLedgerFilterSheet').addEventListener('click', closeLedgerFilterSheet);
-    $('ledgerFilterSheet').addEventListener('click', (e) => {
-      if (e.target === $('ledgerFilterSheet')) closeLedgerFilterSheet();
-    });
-    $('ledgerFilterSheetSearch').addEventListener('input', renderLedgerPickerOptions);
-    $('btnClearLedgerPickerSearch').addEventListener('click', () => {
-      $('ledgerFilterSheetSearch').value = '';
-      renderLedgerPickerOptions();
-    });
-    $('btnLedgerPickerSortDir').addEventListener('click', () => {
-      ledgerPickerSortDir = ledgerPickerSortDir === 'asc' ? 'desc' : 'asc';
-      $('btnLedgerPickerSortDir').textContent = ledgerPickerSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
-      renderLedgerPickerOptions();
-    });
-    $('ledgerFilterSheetOptions').addEventListener('click', (e) => {
-      const opt = e.target.closest('[data-pick-val]');
-      if (!opt) return;
-      const val = opt.dataset.pickVal;
-      if (ledgerPickerMode === 'type') $('ledgerTypeFilter').value = val;
-      else if (ledgerPickerMode === 'category') $('ledgerCategoryFilter').value = val;
-      else $('ledgerItemFilter').value = val;
-      closeLedgerFilterSheet();
-      renderLedgerPage();
-    });
-
-    $('btnCloseDateSheet').addEventListener('click', closeLedgerDateSheet);
-    $('ledgerDateSheet').addEventListener('click', (e) => {
-      if (e.target === $('ledgerDateSheet')) closeLedgerDateSheet();
-    });
-    document.querySelectorAll('input[name="ledgerDatePreset"]').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        const val = radio.value;
-        ledgerDatePreset = val;
-        if (val === 'custom') {
-          $('ledgerCustomDateBox').classList.remove('hidden');
-          return;
-        }
-        const bounds = getPresetDateBounds(val);
-        $('ledgerFromDate').value = bounds.from;
-        $('ledgerToDate').value = bounds.to;
-        closeLedgerDateSheet();
-        renderLedgerPage();
-      });
-    });
-    $('btnApplyCustomDateRange').addEventListener('click', () => {
-      const fromVal = $('customRangeFrom').value;
-      const toVal = $('customRangeTo').value;
-      ledgerDatePreset = 'custom';
-      $('ledgerFromDate').value = fromVal && toVal && fromVal > toVal ? toVal : fromVal;
-      $('ledgerToDate').value = fromVal && toVal && fromVal > toVal ? fromVal : toVal;
-      closeLedgerDateSheet();
-      renderLedgerPage();
-    });
-    $('btnDateSheetAllDates').addEventListener('click', () => {
-      ledgerDatePreset = 'all';
-      $('ledgerFromDate').value = '';
-      $('ledgerToDate').value = '';
-      closeLedgerDateSheet();
-      renderLedgerPage();
-    });
-
-    $('btnClearLedgerFilters').addEventListener('click', () => {
-      $('ledgerSearch').value = '';
-      $('ledgerTypeFilter').value = 'ALL';
-      $('ledgerCategoryFilter').value = 'ALL';
-      $('ledgerItemFilter').value = 'ALL';
-      $('ledgerFromDate').value = '';
-      $('ledgerToDate').value = '';
-      ledgerDatePreset = 'all';
-      renderLedgerPage();
-    });
-
-    // Report search & sort toggle
+    // Report search & filter pill trigger
     if ($('reportSearch')) {
       $('reportSearch').addEventListener('input', renderReportPage);
     }
@@ -4399,41 +4890,51 @@
         renderReportPage();
       });
     }
-    if ($('btnReportSortDir')) {
-      $('btnReportSortDir').addEventListener('click', () => {
-        reportSortDir = reportSortDir === 'asc' ? 'desc' : 'asc';
-        $('btnReportSortDir').textContent = reportSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
-        renderReportPage();
-      });
-    }
+    $('btnReportFilterOpen').addEventListener('click', () => openUnifiedFilterSheet('report'));
 
-    // Admin search clear & A-Z sort toggle
+    // Unified Filter Bottom Sheet controls
+    $('btnCloseUnifiedFilter').addEventListener('click', closeUnifiedFilterSheet);
+    $('unifiedFilterSheet').addEventListener('click', (e) => {
+      if (e.target === $('unifiedFilterSheet')) closeUnifiedFilterSheet();
+    });
+    $('unifiedFilterBody').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-uf-field]');
+      if (!chip) return;
+      const field = chip.dataset.ufField;
+      const val = chip.dataset.ufVal;
+      draftFilters[field] = val;
+      renderUnifiedFilterBody();
+    });
+    $('unifiedFilterBody').addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-uf-select]');
+      if (sel) {
+        draftFilters[sel.dataset.ufSelect] = sel.value;
+      }
+      if (e.target.id === 'ufFromDate') draftFilters.fromDate = e.target.value;
+      if (e.target.id === 'ufToDate') draftFilters.toDate = e.target.value;
+    });
+    $('btnUnifiedClearAll').addEventListener('click', () => {
+      resetTargetFilters(activeFilterTarget, true);
+      closeUnifiedFilterSheet();
+    });
+    $('btnUnifiedApply').addEventListener('click', applyUnifiedFilters);
+
+    // Admin search clear
     if ($('btnClearAdminSearch')) {
       $('btnClearAdminSearch').addEventListener('click', () => {
         $('adminCustomerSearch').value = '';
         renderAdminCustomersList();
       });
     }
-    if ($('btnAdminSortDir')) {
-      $('btnAdminSortDir').addEventListener('click', () => {
-        adminSortDir = adminSortDir === 'asc' ? 'desc' : 'asc';
-        $('btnAdminSortDir').textContent = adminSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
-        renderAdminCustomersList();
-      });
-    }
-
-    // Report period buttons
-    document.querySelectorAll('.period-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.period-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        reportPeriod = btn.dataset.period;
-        renderReportPage();
-      });
-    });
 
     // Delegated clicks
     document.body.addEventListener('click', (e) => {
+      const resetFiltersBtn = e.target.closest('[data-reset-filters]');
+      if (resetFiltersBtn) {
+        resetTargetFilters(resetFiltersBtn.dataset.resetFilters, true);
+        return;
+      }
+
       const copyBtn = e.target.closest('[data-copy-url]');
       if (copyBtn) {
         const url = copyBtn.dataset.copyUrl;
@@ -4468,7 +4969,7 @@
 
       const ledgerBtn = e.target.closest('[data-view-ledger]');
       if (ledgerBtn) {
-        $('ledgerItemFilter').value = ledgerBtn.dataset.viewLedger;
+        ledgerFilters.itemId = ledgerBtn.dataset.viewLedger;
         navigateTo('ledger');
         renderLedgerPage();
         return;
@@ -4530,8 +5031,7 @@
         document.querySelectorAll('.modal-backdrop').forEach((b) => b.classList.add('hidden'));
         closeMoreSheet();
         closeAccountSheet();
-        closeLedgerDateSheet();
-        closeLedgerFilterSheet();
+        closeUnifiedFilterSheet();
         closeFullPage('txnPage');
         closeFullPage('itemPage');
         closeFullPage('scanBillPage');
@@ -4556,13 +5056,6 @@
     if ($('btnClearTxnItemSearch')) {
       $('btnClearTxnItemSearch').addEventListener('click', () => {
         $('txnItemSearch').value = '';
-        renderTxnItemOptions();
-      });
-    }
-    if ($('btnTxnSortDir')) {
-      $('btnTxnSortDir').addEventListener('click', () => {
-        txnSortDir = txnSortDir === 'asc' ? 'desc' : 'asc';
-        $('btnTxnSortDir').textContent = txnSortDir === 'asc' ? 'A-Z ↓' : 'Z-A ↑';
         renderTxnItemOptions();
       });
     }
