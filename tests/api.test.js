@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer } = require('../server');
+const { createServer, computeInvoiceNetRates } = require('../server');
 const InventoryCore = require('../public/inventory-core');
 const DriveSync = require('../public/drive-sync');
 
@@ -730,4 +730,114 @@ test('DriveSync preserves businessProfile without overwriting saved local fields
   const downloaded = await DriveSync.downloadAppDataFile('tok', 'f1', fakeFetch);
   assert.equal(downloaded.businessProfile.shopName, 'Gupta Mega Mart');
   assert.equal(downloaded.businessProfile.phone, '9998887776');
+});
+
+test('computeInvoiceNetRates handles net-rate, discount-only, tax-inclusive, and pre-tax GST invoices accurately', async () => {
+  // 1. Net-rate bill with round-off <= 5 (S.G. Traders)
+  const netBill = computeInvoiceNetRates({
+    printedGrandTotal: 2689.0,
+    items: [
+      {
+        itemName: 'Mustard Oil 1L',
+        quantity: 54,
+        unit: 'Pcs',
+        listedRate: 49.8,
+        discountPercent: 0,
+        sgstPercent: 0,
+        cgstPercent: 0,
+        rowAmount: 2689.2,
+      },
+    ],
+  });
+  assert.equal(netBill.taxMode, 'final_row_amount');
+  assert.equal(netBill.items[0].purchaseRate, 49.8);
+  assert.equal(netBill.items[0].calcMode, 'final_row_amount');
+
+  // 2. Discount-only bill (V.M. Enterprises) — must not double-deduct discount
+  const discBill = computeInvoiceNetRates({
+    printedGrandTotal: 900.0,
+    items: [
+      {
+        itemName: 'Biscuit Carton',
+        quantity: 10,
+        unit: 'Box',
+        listedRate: 100,
+        discountPercent: 10,
+        rowAmount: 900.0,
+      },
+    ],
+  });
+  assert.equal(discBill.taxMode, 'final_row_amount');
+  assert.equal(discBill.items[0].purchaseRate, 90);
+
+  // 3. Tax-inclusive MRP/list-price bill (Haldiram / UTC) — must not double-add GST
+  const inclusiveBill = computeInvoiceNetRates({
+    printedGrandTotal: 17100.0,
+    items: [
+      {
+        itemName: 'Haldiram Bhujia Box',
+        quantity: 5,
+        unit: 'Box',
+        listedRate: 3600,
+        discountPercent: 5,
+        sgstPercent: 2.5,
+        cgstPercent: 2.5,
+        rowAmount: 17100.0,
+      },
+    ],
+  });
+  assert.equal(inclusiveBill.taxMode, 'final_row_amount');
+  assert.equal(inclusiveBill.items[0].purchaseRate, 3420);
+
+  // 4. Pre-tax GST bill (Baba Group) — adds row tax onto preTaxRate
+  const preTaxBill = computeInvoiceNetRates({
+    printedGrandTotal: 1960.25,
+    items: [
+      {
+        itemName: 'Refine Oil',
+        quantity: 10,
+        unit: 'Pcs',
+        listedRate: 186.69,
+        discountPercent: 0,
+        sgstPercent: 2.5,
+        cgstPercent: 2.5,
+        rowAmount: 1866.9,
+      },
+    ],
+  });
+  assert.equal(preTaxBill.taxMode, 'pre_tax_plus_gst');
+  assert.equal(preTaxBill.items[0].preTaxRate, 186.69);
+  assert.equal(preTaxBill.items[0].totalTaxPercent, 5);
+  assert.equal(preTaxBill.items[0].purchaseRate, 196.02);
+  assert.equal(preTaxBill.items[0].calcMode, 'pre_tax_plus_gst');
+
+  // 5. Pre-tax bill with 0% row tax columns -> uses proportional printedGrandTotal / sumOfRowAmounts
+  const proportionalBill = computeInvoiceNetRates({
+    printedGrandTotal: 1120.0,
+    items: [
+      {
+        itemName: 'Masala Box',
+        quantity: 10,
+        unit: 'Box',
+        listedRate: 100,
+        rowAmount: 1000.0,
+      },
+    ],
+  });
+  assert.equal(proportionalBill.taxMode, 'pre_tax_plus_gst');
+  assert.equal(proportionalBill.items[0].totalTaxPercent, 12);
+  assert.equal(proportionalBill.items[0].purchaseRate, 112);
+
+  // Verify Scan UI elements exist in served HTML
+  const ctx = await startTestServer();
+  try {
+    const htmlRes = await fetch(`${ctx.baseUrl}/`);
+    const html = await htmlRes.text();
+    assert.ok(html.includes('id="scanInvoiceMatchCard"'));
+    assert.ok(html.includes('id="scanAppCalculatedTotal"'));
+    assert.ok(html.includes('id="scanBillGrandTotal"'));
+    assert.ok(html.includes('id="scanMatchStatusBadge"'));
+  } finally {
+    await ctx.close();
+  }
 });

@@ -446,6 +446,7 @@
   let pollTimer = null;
   let demoStepIdx = 0;
   let scanDraftRows = [];
+  let scanPrintedGrandTotal = 0;
   let currentSyncMode = 'synced';
   let currentSyncError = '';
 
@@ -2837,6 +2838,9 @@
     $('scanResultsSection').classList.add('hidden');
     $('scanImagePreviewWrap').classList.add('hidden');
     scanDraftRows = [];
+    scanPrintedGrandTotal = 0;
+    const matchCard = $('scanInvoiceMatchCard');
+    if (matchCard) matchCard.classList.add('hidden');
     openFullPage('scanBillPage');
   }
 
@@ -2871,10 +2875,95 @@
     });
   }
 
+  function fmtScanCurrency(val) {
+    const num = Math.round((Number(val || 0) + Number.EPSILON) * 100) / 100;
+    return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function buildScanCalcPillInfo(row) {
+    const qty = Number(row?.quantity || 0);
+    const rate = Number(row?.purchaseRate || 0);
+    if (!row?.manualEdited) {
+      if (row?.calcMode === 'pre_tax_plus_gst' && Number(row?.preTaxRate || 0) > 0) {
+        const taxPct = Number(row?.totalTaxPercent || 0);
+        return {
+          cls: 'scan-calc-pill gst',
+          text: `Basic: ${fmtScanCurrency(row.preTaxRate)} + GST ${fmtNum(taxPct)}% = Net ${fmtScanCurrency(rate)}`,
+        };
+      }
+      if (Number(row?.rowAmount || 0) > 0 && qty > 0) {
+        if (
+          qty === 1 &&
+          (Number(row?.discountPercent || 0) > 0 || Number(row?.totalTaxPercent || 0) > 0)
+        ) {
+          return {
+            cls: 'scan-calc-pill',
+            text: `Net Inclusive Rate: ${fmtScanCurrency(rate)}`,
+          };
+        }
+        return {
+          cls: 'scan-calc-pill',
+          text: `Bill Amt: ${fmtScanCurrency(row.rowAmount)} ÷ ${fmtNum(qty)} = Net ${fmtScanCurrency(rate)}`,
+        };
+      }
+    }
+    if (qty > 0 && rate > 0) {
+      return {
+        cls: 'scan-calc-pill',
+        text: `Line Total: ${fmtNum(qty)} × ${fmtScanCurrency(rate)} = ${fmtScanCurrency(qty * rate)}`,
+      };
+    }
+    return { cls: 'scan-calc-pill hidden', text: '' };
+  }
+
+  function renderScanInvoiceMatchCard() {
+    const card = $('scanInvoiceMatchCard');
+    const appTotalEl = $('scanAppCalculatedTotal');
+    const billTotalEl = $('scanBillGrandTotal');
+    const statusEl = $('scanMatchStatusBadge');
+    if (!card || !appTotalEl || !billTotalEl || !statusEl) return;
+
+    if (scanDraftRows.length === 0) {
+      card.classList.add('hidden');
+      return;
+    }
+
+    const appTotal =
+      Math.round(
+        scanDraftRows
+          .filter((r) => r.selected && Number(r.quantity) > 0)
+          .reduce((sum, r) => sum + Number(r.quantity || 0) * Number(r.purchaseRate || 0), 0) * 100
+      ) / 100;
+
+    appTotalEl.textContent = fmtScanCurrency(appTotal);
+    card.classList.remove('hidden', 'matched', 'mismatch');
+    statusEl.classList.remove('matched', 'mismatch', 'neutral');
+
+    if (scanPrintedGrandTotal > 0) {
+      billTotalEl.textContent = fmtScanCurrency(scanPrintedGrandTotal);
+      const diff = Math.abs(appTotal - scanPrintedGrandTotal);
+      if (diff <= 5) {
+        card.classList.add('matched');
+        statusEl.classList.add('matched');
+        statusEl.textContent =
+          diff >= 0.01 ? `✓ Matched (Round-off ${fmtScanCurrency(diff)})` : '✓ Matched';
+      } else {
+        card.classList.add('mismatch');
+        statusEl.classList.add('mismatch');
+        statusEl.textContent = `⚠️ Diff: ${fmtScanCurrency(diff)}`;
+      }
+    } else {
+      billTotalEl.textContent = '—';
+      statusEl.classList.add('neutral');
+      statusEl.textContent = 'Bill Grand Total not printed';
+    }
+  }
+
   function renderScanRows() {
     const listEl = $('scanItemsList');
     if (scanDraftRows.length === 0) {
       listEl.innerHTML = `<div class="m-empty-card">Koi item nahi hai. "+ Add Row" se manually add karein ya nayi photo scan karein.</div>`;
+      renderScanInvoiceMatchCard();
       return;
     }
 
@@ -2884,6 +2973,7 @@
           (it) => it.name.trim().toLowerCase() === row.itemName.trim().toLowerCase()
         );
         const catOptions = [...new Set([...DEFAULT_CATEGORIES, row.category || 'General'])];
+        const pill = buildScanCalcPillInfo(row);
         return `
           <div class="scan-row-card" data-scan-idx="${idx}">
             <div class="scan-row-top">
@@ -2909,9 +2999,11 @@
               </select>
               <input type="number" step="any" min="0" data-scan-field="purchaseRate" value="${esc(row.purchaseRate)}" placeholder="Rate ₹" />
             </div>
+            <div class="${pill.cls}" data-scan-pill="${idx}">${esc(pill.text)}</div>
           </div>`;
       })
       .join('');
+    renderScanInvoiceMatchCard();
   }
 
   async function handleBillImageUpload(file) {
@@ -2939,6 +3031,7 @@
       $('scanBillNoInput').value = json.billNumber ? `Bill #${json.billNumber}` : '';
 
       const items = Array.isArray(json.items) ? json.items : [];
+      scanPrintedGrandTotal = Number(json.printedGrandTotal || 0);
       scanDraftRows = items.map((it) => ({
         selected: true,
         itemName: it.itemName || '',
@@ -2946,6 +3039,13 @@
         quantity: it.quantity || 1,
         unit: VALID_UNITS.includes(it.unit) ? it.unit : 'Pcs',
         purchaseRate: it.purchaseRate || 0,
+        listedRate: Number(it.listedRate || 0),
+        discountPercent: Number(it.discountPercent || 0),
+        totalTaxPercent: Number(it.totalTaxPercent || 0),
+        preTaxRate: Number(it.preTaxRate || 0),
+        rowAmount: Number(it.rowAmount || 0),
+        calcMode: it.calcMode || 'net_rate',
+        manualEdited: false,
       }));
 
       $('scanStatusText').textContent =
@@ -3516,8 +3616,19 @@
       const field = e.target.dataset.scanField;
       if (!field || !scanDraftRows[idx]) return;
       if (field === 'selected') scanDraftRows[idx].selected = e.target.checked;
-      else if (field === 'quantity' || field === 'purchaseRate') scanDraftRows[idx][field] = e.target.value;
-      else scanDraftRows[idx][field] = e.target.value;
+      else if (field === 'quantity' || field === 'purchaseRate') {
+        scanDraftRows[idx][field] = e.target.value;
+        scanDraftRows[idx].manualEdited = true;
+      } else {
+        scanDraftRows[idx][field] = e.target.value;
+      }
+      const pillEl = card.querySelector(`[data-scan-pill="${idx}"]`);
+      if (pillEl) {
+        const pill = buildScanCalcPillInfo(scanDraftRows[idx]);
+        pillEl.className = pill.cls;
+        pillEl.textContent = pill.text;
+      }
+      renderScanInvoiceMatchCard();
     });
     $('scanItemsList').addEventListener('change', (e) => {
       const card = e.target.closest('[data-scan-idx]');
@@ -3525,8 +3636,12 @@
       const idx = Number(card.dataset.scanIdx);
       const field = e.target.dataset.scanField;
       if (!field || !scanDraftRows[idx]) return;
-      if (field === 'selected') scanDraftRows[idx].selected = e.target.checked;
-      else scanDraftRows[idx][field] = e.target.value;
+      if (field === 'selected') {
+        scanDraftRows[idx].selected = e.target.checked;
+        renderScanInvoiceMatchCard();
+      } else {
+        scanDraftRows[idx][field] = e.target.value;
+      }
       if (field === 'itemName') renderScanRows();
     });
     $('scanItemsList').addEventListener('click', (e) => {

@@ -148,6 +148,138 @@ function normalizeCategory(raw) {
   return match || val;
 }
 
+function parseInvoiceNumber(val) {
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : 0;
+  }
+  const cleaned = String(val ?? '')
+    .replace(/[₹,%]/g, '')
+    .replace(/,/g, '')
+    .trim();
+  if (!cleaned) return 0;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function computeInvoiceNetRates(parsed) {
+  const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+  const preparedRows = rawItems
+    .map((row) => {
+      const itemName = String(row?.itemName || row?.name || '').trim();
+      if (!itemName) return null;
+
+      const qtyNum = parseInvoiceNumber(row?.quantity ?? row?.qty);
+      const quantity = qtyNum > 0 ? Math.round(qtyNum * 1000) / 1000 : 1;
+      const unit = normalizeUnit(row?.unit);
+      const listedRate = Math.max(
+        0,
+        parseInvoiceNumber(row?.listedRate ?? row?.purchaseRate ?? row?.rate)
+      );
+      const discountPercent = Math.min(
+        100,
+        Math.max(0, parseInvoiceNumber(row?.discountPercent ?? row?.discPercent))
+      );
+      const sgstPercent = Math.max(0, parseInvoiceNumber(row?.sgstPercent));
+      const cgstPercent = Math.max(0, parseInvoiceNumber(row?.cgstPercent));
+      const igstPercent = Math.max(0, parseInvoiceNumber(row?.igstPercent));
+      const cessPercent = Math.max(0, parseInvoiceNumber(row?.cessPercent));
+      const rowAmount = Math.max(
+        0,
+        parseInvoiceNumber(row?.rowAmount ?? row?.amount ?? row?.lineTotal)
+      );
+      const effectiveRowAmount =
+        rowAmount > 0
+          ? rowAmount
+          : Math.round(quantity * listedRate * (1 - discountPercent / 100) * 100) / 100;
+
+      return {
+        itemName,
+        quantity,
+        unit,
+        listedRate: Math.round(listedRate * 100) / 100,
+        discountPercent: Math.round(discountPercent * 100) / 100,
+        sgstPercent: Math.round(sgstPercent * 100) / 100,
+        cgstPercent: Math.round(cgstPercent * 100) / 100,
+        igstPercent: Math.round(igstPercent * 100) / 100,
+        cessPercent: Math.round(cessPercent * 100) / 100,
+        rowAmount: Math.round(rowAmount * 100) / 100,
+        effectiveRowAmount,
+        category: normalizeCategory(row?.category),
+      };
+    })
+    .filter(Boolean);
+
+  const sumOfRowAmounts =
+    Math.round(preparedRows.reduce((sum, r) => sum + r.effectiveRowAmount, 0) * 100) / 100;
+  const subTotal = Math.max(0, Math.round(parseInvoiceNumber(parsed?.subTotal) * 100) / 100);
+  const printedGrandTotal = Math.max(
+    0,
+    Math.round(parseInvoiceNumber(parsed?.printedGrandTotal ?? parsed?.grandTotal) * 100) / 100
+  );
+
+  const isSummaryMatchesRows =
+    printedGrandTotal > 0 && Math.abs(printedGrandTotal - sumOfRowAmounts) <= 5;
+  const isTaxAddedInSummary =
+    printedGrandTotal > 0 && sumOfRowAmounts > 0 && printedGrandTotal > sumOfRowAmounts + 5;
+  const taxMode = isTaxAddedInSummary
+    ? 'pre_tax_plus_gst'
+    : isSummaryMatchesRows || preparedRows.some((r) => r.rowAmount > 0)
+    ? 'final_row_amount'
+    : 'net_rate';
+
+  const items = preparedRows.map((r) => {
+    const rowTaxTotal = r.sgstPercent + r.cgstPercent + r.igstPercent + r.cessPercent;
+    const preTaxRate =
+      r.rowAmount > 0
+        ? r.rowAmount / r.quantity
+        : r.listedRate * (1 - r.discountPercent / 100);
+
+    let netRate;
+    let totalTaxPercent = Math.round(rowTaxTotal * 100) / 100;
+    let calcMode = 'final_row_amount';
+
+    if (isTaxAddedInSummary) {
+      calcMode = 'pre_tax_plus_gst';
+      if (rowTaxTotal > 0) {
+        netRate = Number((preTaxRate * (1 + rowTaxTotal / 100)).toFixed(2));
+      } else {
+        const factor = printedGrandTotal / sumOfRowAmounts;
+        netRate = Number((preTaxRate * factor).toFixed(2));
+        totalTaxPercent = Number(((factor - 1) * 100).toFixed(2));
+      }
+    } else {
+      netRate = Number(preTaxRate.toFixed(2));
+      calcMode = r.rowAmount > 0 ? 'final_row_amount' : 'net_rate';
+    }
+
+    return {
+      itemName: r.itemName,
+      quantity: r.quantity,
+      unit: r.unit,
+      purchaseRate: netRate,
+      listedRate: r.listedRate,
+      discountPercent: r.discountPercent,
+      sgstPercent: r.sgstPercent,
+      cgstPercent: r.cgstPercent,
+      igstPercent: r.igstPercent,
+      cessPercent: r.cessPercent,
+      totalTaxPercent,
+      preTaxRate: Number(preTaxRate.toFixed(2)),
+      rowAmount: r.rowAmount,
+      calcMode,
+      category: r.category,
+    };
+  });
+
+  return {
+    subTotal,
+    printedGrandTotal,
+    sumOfRowAmounts,
+    taxMode,
+    items,
+  };
+}
+
 function extractJsonFromGeminiText(text) {
   const cleaned = String(text || '')
     .trim()
@@ -668,23 +800,40 @@ function createServer(options = {}) {
         }
 
         const prompt = [
-          'You are an expert Indian wholesale/retail supplier bill and invoice OCR extractor.',
-          'Extract every purchased item from this bill image and return ONLY valid JSON in this exact format:',
+          'You are an expert Indian wholesale/retail GST & non-GST supplier invoice OCR extractor.',
+          'Carefully read the printed invoice table columns even if the photo is upright (0°), rotated sideways (90° or 270°), or upside-down (180°).',
+          'STRICTLY IGNORE any handwritten pen notes, manual calculations, tick marks, or scribbling near the bottom or margins — extract ONLY printed invoice data.',
+          'Return ONLY valid JSON in this exact schema:',
           '{',
           '  "supplierName": "string or empty",',
           '  "billNumber": "string or empty",',
           '  "billDate": "YYYY-MM-DD or empty",',
+          '  "subTotal": 0,',
+          '  "printedGrandTotal": 0,',
           '  "items": [',
           '    {',
-          '      "itemName": "Clean product name",',
-          '      "quantity": 10,',
+          '      "itemName": "Clean printed product name",',
+          '      "quantity": 5,',
           '      "unit": "Kg | Pcs | Box | Litre | Bag | Bora | Dozen | Packet | Meter",',
-          '      "purchaseRate": 250,',
+          '      "listedRate": 1980,',
+          '      "discountPercent": 0,',
+          '      "sgstPercent": 0,',
+          '      "cgstPercent": 0,',
+          '      "igstPercent": 0,',
+          '      "cessPercent": 0,',
+          '      "rowAmount": 9900,',
           '      "category": "Kirana / Grains | Oil & Ghee | Masala & Spices | Cold Drinks & Beverages | Snacks & Biscuits | Personal & Home Care | General"',
           '    }',
           '  ]',
           '}',
-          'Rules: purchaseRate is the per-unit rate (if only line total is shown, divide line total by quantity). Quantity and purchaseRate must be numbers.',
+          'Extraction Rules:',
+          '1. Dual Quantity/Unit cell: If quantity shows two units (e.g. "120.00 packet (5.00 box)" or "5 Box / 120 Pcs") while Rate is per Box (e.g. "1,980.00 box"), ALWAYS pick the quantity and unit matching the Rate column (quantity: 5, unit: "Box").',
+          '2. listedRate: Printed Rate / List Price / Price per Unit matching the chosen unit.',
+          '3. discountPercent: Printed Disc % / Scheme % column on the row (default 0).',
+          '4. sgstPercent, cgstPercent, igstPercent, cessPercent: Printed tax percentages on the row (default 0 if not printed).',
+          '5. rowAmount: Exact rightmost printed Amount / Net Amount column value for that item row.',
+          '6. subTotal & printedGrandTotal: Exact printed Sub-Total / Taxable Total and final printed Grand Total / Net Payable at the bottom summary (ignore handwritten totals).',
+          '7. All numeric fields must be plain numbers without currency symbols or commas.',
         ].join('\n');
 
         const GEMINI_SCAN_MODELS = [
@@ -789,22 +938,7 @@ function createServer(options = {}) {
         const candidateText =
           geminiJson?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
         const parsed = extractJsonFromGeminiText(candidateText);
-        const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
-
-        const items = rawItems
-          .map((row) => {
-            const itemName = String(row?.itemName || row?.name || '').trim();
-            const qty = Number(row?.quantity ?? row?.qty ?? 0);
-            const rate = Number(row?.purchaseRate ?? row?.rate ?? 0);
-            return {
-              itemName,
-              quantity: Number.isFinite(qty) && qty > 0 ? Math.round(qty * 1000) / 1000 : 1,
-              unit: normalizeUnit(row?.unit),
-              purchaseRate: Number.isFinite(rate) && rate >= 0 ? Math.round(rate * 100) / 100 : 0,
-              category: normalizeCategory(row?.category),
-            };
-          })
-          .filter((it) => it.itemName.length > 0);
+        const computed = computeInvoiceNetRates(parsed);
 
         return sendJson(res, 200, {
           supplierName: String(parsed?.supplierName || '').trim(),
@@ -812,7 +946,11 @@ function createServer(options = {}) {
           billDate: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed?.billDate || '').trim())
             ? String(parsed.billDate).trim()
             : '',
-          items,
+          subTotal: computed.subTotal,
+          printedGrandTotal: computed.printedGrandTotal,
+          sumOfRowAmounts: computed.sumOfRowAmounts,
+          taxMode: computed.taxMode,
+          items: computed.items,
           modelUsed: usedModel,
         });
       }
@@ -988,4 +1126,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, computeInvoiceNetRates };

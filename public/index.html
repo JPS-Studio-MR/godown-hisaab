@@ -644,6 +644,20 @@
 
           <div class="scan-rows-list" id="scanItemsList"></div>
 
+          <div class="scan-invoice-match-card hidden" id="scanInvoiceMatchCard">
+            <div class="scan-match-metrics">
+              <div class="scan-match-col">
+                <span class="scan-match-label">App Calculated Total</span>
+                <strong class="scan-match-val" id="scanAppCalculatedTotal">₹0.00</strong>
+              </div>
+              <div class="scan-match-col">
+                <span class="scan-match-label">Bill Grand Total</span>
+                <strong class="scan-match-val" id="scanBillGrandTotal">—</strong>
+              </div>
+            </div>
+            <div class="scan-match-status" id="scanMatchStatusBadge"></div>
+          </div>
+
           <div class="subpage-actions">
             <button type="button" class="btn btn-ghost" data-close-page="scanBillPage">Cancel</button>
             <button type="button" class="btn btn-in" id="btnConfirmScanItems">✓ <span data-i18n="btnConfirmScanAll">Confirm &amp; Add All to Stock</span></button>
