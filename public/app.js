@@ -31,6 +31,9 @@
   };
 
   let state = { items: [], transactions: [] };
+  let currentUser = null;
+  let authMode = 'login';
+  let deferredInstallPrompt = null;
   let currentLang = localStorage.getItem('godown_lang') || 'hinglish';
   let activeTab = 'stock';
   let reportPeriod = 'today';
@@ -77,6 +80,7 @@
 
   async function api(url, options = {}) {
     const res = await fetch(url, {
+      credentials: 'same-origin',
       ...options,
       headers: {
         'Content-Type': 'application/json',
@@ -86,9 +90,81 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401 && !url.startsWith('/api/auth/')) {
+        showAuthGate();
+      }
       throw new Error(data.error || 'Request failed');
     }
     return data;
+  }
+
+  function isStandaloneMode() {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function updateInstallButtons() {
+    const shouldHide = isStandaloneMode();
+    ['btnInstallApp', 'btnAuthInstall'].forEach((id) => {
+      const btn = $(id);
+      if (btn) btn.classList.toggle('hidden', shouldHide);
+    });
+  }
+
+  async function triggerInstallPrompt() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+      deferredInstallPrompt = null;
+      if (choice && choice.outcome === 'accepted') {
+        updateInstallButtons();
+      }
+      return;
+    }
+    openModal('installModal');
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    const isReg = mode === 'register';
+    $('authTabLogin').classList.toggle('active', !isReg);
+    $('authTabRegister').classList.toggle('active', isReg);
+    $('authShopGroup').classList.toggle('hidden', !isReg);
+    $('authShopName').required = isReg;
+    $('authPassword').setAttribute(
+      'autocomplete',
+      isReg ? 'new-password' : 'current-password'
+    );
+    $('authSubmitBtn').textContent = isReg ? 'Naya Account Banayein' : 'Login Karein';
+    $('authError').classList.add('hidden');
+  }
+
+  function showAuthGate() {
+    currentUser = null;
+    lastRev = 0;
+    if (eventSource) {
+      eventSource.close();
+      eventSource = null;
+    }
+    state = { items: [], transactions: [] };
+    $('appShell').classList.add('hidden');
+    $('authGate').classList.remove('hidden');
+    $('authError').classList.add('hidden');
+    setAuthMode(authMode);
+    updateInstallButtons();
+  }
+
+  async function showAppShell(user) {
+    currentUser = user;
+    $('headerShopName').textContent = user.shopName || 'My Shop';
+    $('headerShopBadge').title = `${user.shopName} (${user.phone})`;
+    $('authGate').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+    updateInstallButtons();
+    await loadState();
+    connectLiveSync();
   }
 
   async function loadState(fromRemoteSync = false) {
@@ -794,6 +870,55 @@
 
   // Event Wiring
   function bindEvents() {
+    // Auth events
+    $('authTabLogin').addEventListener('click', () => setAuthMode('login'));
+    $('authTabRegister').addEventListener('click', () => setAuthMode('register'));
+    $('btnTogglePass').addEventListener('click', () => {
+      const inp = $('authPassword');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    });
+
+    $('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('authError').classList.add('hidden');
+      const submitBtn = $('authSubmitBtn');
+      submitBtn.disabled = true;
+      try {
+        const endpoint =
+          authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+        const payload = {
+          phone: $('authPhone').value.trim(),
+          password: $('authPassword').value,
+        };
+        if (authMode === 'register') {
+          payload.shopName = $('authShopName').value.trim();
+        }
+        const res = await api(endpoint, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        $('authForm').reset();
+        await showAppShell(res.user);
+        showToast(`✓ Swagat hai, ${res.user.shopName}!`);
+      } catch (err) {
+        $('authError').textContent = err.message;
+        $('authError').classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    $('btnLogout').addEventListener('click', async () => {
+      try {
+        await api('/api/auth/logout', { method: 'POST' });
+      } catch {}
+      showAuthGate();
+      showToast('Logout ho gaya.');
+    });
+
+    $('btnInstallApp').addEventListener('click', triggerInstallPrompt);
+    $('btnAuthInstall').addEventListener('click', triggerInstallPrompt);
+
     $('btnQuickIn').addEventListener('click', () => openTxnModal('IN'));
     $('btnQuickOut').addEventListener('click', () => openTxnModal('OUT'));
     $('btnAddItem').addEventListener('click', () => openItemModal());
@@ -1148,19 +1273,37 @@
     });
   }
 
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButtons();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallButtons();
+    showToast('✓ Godown Hisaab app install ho gaya!');
+  });
+
   bindEvents();
-  loadState()
-    .then(() => {
-      connectLiveSync();
+  updateInstallButtons();
+
+  api('/api/auth/me')
+    .then((res) => {
+      if (res && res.user) {
+        return showAppShell(res.user);
+      }
+      showAuthGate();
     })
     .catch((err) => {
+      showAuthGate();
       updateSyncBadge(false);
       showToast('Server se connect nahi ho paya: ' + err.message, true);
     });
 
   // Instant sync when waking phone / switching back to app on Android or iOS
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && currentUser) {
       loadState(true).catch(() => {});
       if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
         connectLiveSync();

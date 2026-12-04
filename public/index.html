@@ -10,12 +10,64 @@
   <meta name="apple-mobile-web-app-title" content="Godown Hisaab" />
   <title>Godown Hisaab — Maal Aaya / Bika & Live Inventory</title>
   <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- AUTH SCREEN (LOGIN / REGISTER) -->
+  <div class="auth-gate hidden" id="authGate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/icon-192.png" alt="Godown Hisaab" class="auth-logo" width="56" height="56" />
+        <div>
+          <h1 class="auth-title">Godown Hisaab</h1>
+          <p class="auth-sub">Apni dukan ka Maal Aaya, Bika aur Live Stock — free &amp; safe</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="authTabLogin">Login Karein</button>
+        <button type="button" class="auth-tab" id="authTabRegister">Naya Account (Register)</button>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <div class="form-group hidden" id="authShopGroup">
+          <label for="authShopName">Dukan / Shop Ka Naam *</label>
+          <input type="text" id="authShopName" placeholder="e.g. Sharma Kirana &amp; General Store" autocomplete="organization" />
+        </div>
+
+        <div class="form-group">
+          <label for="authPhone">Phone Number *</label>
+          <input type="tel" id="authPhone" inputmode="numeric" placeholder="10-digit mobile number (e.g. 9876543210)" autocomplete="username" required />
+        </div>
+
+        <div class="form-group">
+          <label for="authPassword">Password *</label>
+          <div class="password-wrap">
+            <input type="password" id="authPassword" placeholder="Kam se kam 4 akshar" autocomplete="current-password" required />
+            <button type="button" class="btn-eye" id="btnTogglePass" aria-label="Show password">👁</button>
+          </div>
+        </div>
+
+        <div class="form-error hidden" id="authError"></div>
+
+        <button type="submit" class="btn btn-primary auth-submit" id="authSubmitBtn">
+          Login Karein
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <span class="field-hint">Bina OTP, 100% Free. Har dukandar ka data alag aur safe rehta hai.</span>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="btnAuthInstall">
+          📲 Install App
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appShell">
     <!-- Top Header -->
     <header class="topbar">
       <div class="topbar-inner">
@@ -28,7 +80,10 @@
             </svg>
           </div>
           <div>
-            <h1 class="brand-title">Godown Hisaab</h1>
+            <div class="brand-title-row">
+              <h1 class="brand-title">Godown Hisaab</h1>
+              <span class="shop-badge" id="headerShopBadge" title="Logged in shop">🏪 <span id="headerShopName">My Shop</span></span>
+            </div>
             <p class="brand-sub" data-i18n="subtitle">Maal Aaya, Maal Bika aur Live Godown Stock — ek jagah</p>
           </div>
         </div>
@@ -43,11 +98,17 @@
           <button class="btn btn-primary" id="btnAddItem" type="button">
             <span>+</span> <span data-i18n="btnNewItem">Naya Item</span>
           </button>
+          <button class="btn btn-install hidden" id="btnInstallApp" type="button" title="Install app on Home Screen">
+            📲 Install App
+          </button>
           <button class="btn btn-ghost" id="btnPhoneSync" type="button" title="Android & iOS Phone Connect / Auto-Sync">
             📱 Phone Sync
           </button>
           <button class="btn btn-ghost btn-lang" id="btnLangToggle" type="button" title="Switch language labels">
             EN / हिं
+          </button>
+          <button class="btn btn-ghost btn-logout" id="btnLogout" type="button" title="Logout">
+            Logout
           </button>
           <div class="dropdown" id="toolsDropdown">
             <button class="btn btn-ghost" id="btnToolsMenu" type="button">⋮ More</button>
@@ -266,6 +327,13 @@
         </div>
       </section>
     </main>
+
+    <!-- Mobile Sticky Bottom Bar (inside appShell so hidden on Login screen) -->
+    <nav class="mobile-bottom-bar" aria-label="Quick Mobile Actions">
+      <button class="btn btn-in" id="btnMobIn" type="button">+ Maal Aaya</button>
+      <button class="btn btn-out" id="btnMobOut" type="button">− Maal Bika</button>
+      <button class="btn btn-primary" id="btnMobItem" type="button">+ Item</button>
+    </nav>
   </div>
 
   <!-- MODAL: STOCK IN / OUT -->
@@ -447,23 +515,21 @@
         </div>
 
         <div class="sync-section">
-          <h4>1. Same Shop / Home Wi-Fi Par Dono Phone Chalayein</h4>
-          <p class="field-hint">Apne Android aur iPhone ko usi Wi-Fi se connect karein jis par ye PC hai, aur browser mein niche wala link kholein:</p>
+          <h4>1. Dono Phones Par Ek Hi Account Se Login Karein</h4>
+          <p class="field-hint">Apne Android aur iPhone dono par isi <strong>Phone Number + Password</strong> se login karein. Aapki dukan ka saara data dono phones par live auto-sync rahega.</p>
+        </div>
+
+        <div class="sync-section">
+          <h4>2. Local Wi-Fi Links (Agar PC Server Chala Rahe Hain)</h4>
           <div id="lanUrlList" class="lan-url-list"></div>
-          <p class="field-hint">Agar phone par page na khule to Windows Firewall mein Node.js (Private network) allow karein.</p>
         </div>
 
         <div class="sync-section">
-          <h4>2. App Ko Phone Home Screen Par Install Karein</h4>
+          <h4>3. App Ko Home Screen Par Install Karein</h4>
           <ul class="sync-steps">
-            <li><strong>Android (Chrome):</strong> Link kholkar upar <strong>⋮ Menu → Add to Home screen / Install app</strong> dabaye.</li>
-            <li><strong>iPhone / iPad (Safari):</strong> Link Safari mein kholkar niche <strong>Share (□↑) → Add to Home Screen</strong> dabaye.</li>
+            <li><strong>Android (Chrome):</strong> Upar <strong>📲 Install App</strong> dabaye ya <strong>⋮ Menu → Install app / Add to Home screen</strong> chunein.</li>
+            <li><strong>iPhone / iPad (Safari):</strong> Niche <strong>Share (□↑) → Add to Home Screen</strong> dabaye.</li>
           </ul>
-        </div>
-
-        <div class="sync-section">
-          <h4>3. Shop Ke Bahar (4G/5G Anywhere Sync) Ke Liye</h4>
-          <p class="field-hint">Agar aap dukan ke bahar alag network (mobile data) par dono phone sync rakhna chahte hain, to is server ko free cloud host (jaise Render/Railway) ya Cloudflare Tunnel par host karke ek <code>https://</code> link dono phones par install kar sakte hain.</p>
         </div>
       </div>
       <div class="modal-footer">
@@ -472,12 +538,26 @@
     </div>
   </div>
 
-  <!-- Mobile Sticky Bottom Bar -->
-  <nav class="mobile-bottom-bar" aria-label="Quick Mobile Actions">
-    <button class="btn btn-in" id="btnMobIn" type="button">+ Maal Aaya</button>
-    <button class="btn btn-out" id="btnMobOut" type="button">− Maal Bika</button>
-    <button class="btn btn-primary" id="btnMobItem" type="button">+ Item</button>
-  </nav>
+  <!-- MODAL: INSTALL APP GUIDE (iOS / Fallback) -->
+  <div class="modal-backdrop hidden" id="installModal" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="installModalTitle">📲 Install Godown Hisaab App</h2>
+        <button class="modal-close" data-close="installModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint" style="margin-top:0;">Is app ko apne phone ya computer par full-screen app ki tarah install karein:</p>
+        <ul class="sync-steps">
+          <li><strong>Android (Chrome):</strong> Browser ke upar right mein <strong>⋮ Menu → Install app</strong> (ya <strong>Add to Home screen</strong>) par tap karein.</li>
+          <li><strong>iPhone / iPad (Safari):</strong> Niche <strong>Share icon (□↑)</strong> dabaye aur <strong>"Add to Home Screen"</strong> chunein.</li>
+          <li><strong>Desktop (Chrome / Edge):</strong> Address bar ke right side mein <strong>Install (⊕ / 🖥️)</strong> icon par click karein.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="installModal">OK</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast-container" id="toastContainer"></div>
 

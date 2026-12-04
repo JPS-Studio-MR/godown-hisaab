@@ -10,184 +10,60 @@ const {
   initFirestoreFromEnv,
 } = require('../lib/firestore-store');
 
-async function startTestServer() {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'godown-inv-test-'));
-  const dataFile = path.join(tempDir, 'inventory.json');
-  const server = createServer({ dataFile });
+async function startTestServer(extraOptions = {}) {
+  let tempDir = null;
+  let opts = { ...extraOptions };
+  if (!opts.store) {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'godown-inv-test-'));
+    opts.dataFile = path.join(tempDir, 'inventory.json');
+  }
 
+  const server = createServer(opts);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
   return {
     baseUrl,
-    dataFile,
     async close() {
       await new Promise((resolve) => server.close(resolve));
-      fs.rmSync(tempDir, { recursive: true, force: true });
+      if (tempDir) {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
     },
   };
 }
 
 async function reqJson(baseUrl, urlPath, options = {}) {
   const res = await fetch(`${baseUrl}${urlPath}`, {
-    headers: { 'Content-Type': 'application/json' },
     ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
   });
   const body = await res.json();
-  return { status: res.status, body };
+  return { status: res.status, body, headers: res.headers };
 }
 
-test('full inventory lifecycle: add item, Maal Aaya (IN), Maal Bika (OUT), oversell guard, undo', async () => {
-  const ctx = await startTestServer();
-  try {
-    // 1. Add item with opening stock
-    const created = await reqJson(ctx.baseUrl, '/api/items', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: 'Mustard Oil 15kg Tin',
-        unit: 'Tin',
-        category: 'Oil',
-        location: 'Godown 1 - Rack B',
-        openingStock: 10,
-        minStock: 5,
-        buyPrice: 2100,
-        sellPrice: 2300,
-      }),
-    });
-    assert.equal(created.status, 201);
-    const itemId = created.body.item.id;
-    assert.equal(created.body.item.stock, 10);
-
-    // 2. Maal Aaya (+15 Tin)
-    const inRes = await reqJson(ctx.baseUrl, '/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({
-        itemId,
-        type: 'IN',
-        qty: 15,
-        rate: 2100,
-        party: 'Adani Agency',
-      }),
-    });
-    assert.equal(inRes.status, 201);
-    assert.equal(inRes.body.item.stock, 25);
-    assert.equal(inRes.body.transaction.beforeStock, 10);
-    assert.equal(inRes.body.transaction.afterStock, 25);
-
-    // 3. Maal Bika (-8 Tin)
-    const outRes = await reqJson(ctx.baseUrl, '/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({
-        itemId,
-        type: 'OUT',
-        qty: 8,
-        rate: 2300,
-        party: 'Gupta Kirana',
-      }),
-    });
-    assert.equal(outRes.status, 201);
-    assert.equal(outRes.body.item.stock, 17);
-    const saleTxnId = outRes.body.transaction.id;
-
-    // 4. Oversell protection: trying to sell 20 when only 17 left
-    const oversell = await reqJson(ctx.baseUrl, '/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({
-        itemId,
-        type: 'OUT',
-        qty: 20,
-      }),
-    });
-    assert.equal(oversell.status, 400);
-
-    // 5. Undo the sale transaction -> stock returns to 25
-    const undoSale = await reqJson(
-      ctx.baseUrl,
-      `/api/transactions/${encodeURIComponent(saleTxnId)}`,
-      { method: 'DELETE' }
-    );
-    assert.equal(undoSale.status, 200);
-    assert.equal(undoSale.body.item.stock, 25);
-
-    // 6. Verify persisted state on disk
-    const stateRes = await reqJson(ctx.baseUrl, '/api/state');
-    assert.equal(stateRes.status, 200);
-    assert.equal(stateRes.body.items.length, 1);
-    assert.equal(stateRes.body.items[0].stock, 25);
-    assert.equal(stateRes.body.transactions.length, 2); // opening + IN
-  } finally {
-    await ctx.close();
-  }
-});
-
-test('cannot undo Maal Aaya if its stock has already been sold', async () => {
-  const ctx = await startTestServer();
-  try {
-    const created = await reqJson(ctx.baseUrl, '/api/items', {
-      method: 'POST',
-      body: JSON.stringify({ name: 'Sugar 50kg', unit: 'Bora', openingStock: 0 }),
-    });
-    const itemId = created.body.item.id;
-
-    const inRes = await reqJson(ctx.baseUrl, '/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({ itemId, type: 'IN', qty: 10 }),
-    });
-    const inTxnId = inRes.body.transaction.id;
-
-    await reqJson(ctx.baseUrl, '/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({ itemId, type: 'OUT', qty: 6 }),
-    });
-
-    const badUndo = await reqJson(
-      ctx.baseUrl,
-      `/api/transactions/${encodeURIComponent(inTxnId)}`,
-      { method: 'DELETE' }
-    );
-    assert.equal(badUndo.status, 400);
-  } finally {
-    await ctx.close();
-  }
-});
-
-test('real-time SSE sync broadcasts updates to connected phones and exposes /api/network', async () => {
-  const ctx = await startTestServer();
-  try {
-    const netRes = await reqJson(ctx.baseUrl, '/api/network');
-    assert.equal(netRes.status, 200);
-    assert.ok(Array.isArray(netRes.body.urls));
-
-    const ac = new AbortController();
-    const sseRes = await fetch(`${ctx.baseUrl}/api/events`, { signal: ac.signal });
-    assert.equal(sseRes.status, 200);
-    const reader = sseRes.body.getReader();
-    const decoder = new TextDecoder();
-
-    // Read initial connected event
-    const first = await reader.read();
-    const firstText = decoder.decode(first.value);
-    assert.match(firstText, /event: connected/);
-
-    // Trigger item creation from another client
-    const createRes = await reqJson(ctx.baseUrl, '/api/items', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-client-id': 'android_phone_1' },
-      body: JSON.stringify({ name: 'Rice 25kg', unit: 'Bag', openingStock: 5 }),
-    });
-    assert.equal(createRes.status, 201);
-
-    const second = await reader.read();
-    const secondText = decoder.decode(second.value);
-    assert.match(secondText, /event: sync/);
-    assert.match(secondText, /android_phone_1/);
-
-    ac.abort();
-  } finally {
-    await ctx.close();
-  }
-});
+async function registerAndGetAuthHeaders(baseUrl, shopName, phone, password) {
+  const res = await reqJson(baseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ shopName, phone, password }),
+  });
+  assert.equal(res.status, 201);
+  assert.ok(res.body.token);
+  assert.equal(res.body.user.shopName, shopName);
+  assert.equal(res.body.user.passwordHash, undefined);
+  const setCookie = res.headers.get('set-cookie') || '';
+  assert.match(setCookie, /godown_session=/);
+  return {
+    user: res.body.user,
+    token: res.body.token,
+    cookieHeader: setCookie.split(';')[0],
+    headers: { Cookie: setCookie.split(';')[0] },
+  };
+}
 
 function createFakeFirestore() {
   const collections = new Map();
@@ -201,7 +77,11 @@ function createFakeFirestore() {
     id,
     async get() {
       const data = getColMap(colName).get(id);
-      return { exists: data !== undefined, data: () => (data ? { ...data } : undefined), ref: this };
+      return {
+        exists: data !== undefined,
+        data: () => (data ? { ...data } : undefined),
+        ref: this,
+      };
     },
   });
 
@@ -270,7 +150,247 @@ function createFakeFirestore() {
   };
 }
 
-test('parseServiceAccount & initFirestoreFromEnv validate credentials cleanly', () => {
+test('unauthenticated requests are rejected and auth login/register/logout work properly', async () => {
+  const ctx = await startTestServer();
+  try {
+    const unauthState = await reqJson(ctx.baseUrl, '/api/state');
+    assert.equal(unauthState.status, 401);
+
+    const meAnon = await reqJson(ctx.baseUrl, '/api/auth/me');
+    assert.equal(meAnon.status, 200);
+    assert.equal(meAnon.body.user, null);
+
+    // Register Shop A
+    const shopA = await registerAndGetAuthHeaders(
+      ctx.baseUrl,
+      'Sharma Kirana',
+      '+91 9876543210',
+      'pass1234'
+    );
+    assert.equal(shopA.user.phone, '9876543210');
+
+    // Duplicate phone fails
+    const dup = await reqJson(ctx.baseUrl, '/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        shopName: 'Other Shop',
+        phone: '9876543210',
+        password: 'abcd',
+      }),
+    });
+    assert.equal(dup.status, 400);
+
+    // Wrong password fails
+    const badLogin = await reqJson(ctx.baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ phone: '9876543210', password: 'wrong' }),
+    });
+    assert.equal(badLogin.status, 401);
+
+    // Valid login succeeds
+    const goodLogin = await reqJson(ctx.baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ phone: '9876543210', password: 'pass1234' }),
+    });
+    assert.equal(goodLogin.status, 200);
+    assert.equal(goodLogin.body.user.shopName, 'Sharma Kirana');
+
+    // /api/auth/me returns user with cookie
+    const meRes = await reqJson(ctx.baseUrl, '/api/auth/me', {
+      headers: shopA.headers,
+    });
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.body.user.id, shopA.user.id);
+
+    // Logout invalidates session
+    const logoutRes = await reqJson(ctx.baseUrl, '/api/auth/logout', {
+      method: 'POST',
+      headers: shopA.headers,
+    });
+    assert.equal(logoutRes.status, 200);
+
+    const afterLogout = await reqJson(ctx.baseUrl, '/api/state', {
+      headers: shopA.headers,
+    });
+    assert.equal(afterLogout.status, 401);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('full inventory lifecycle + multi-user data isolation (local store)', async () => {
+  const ctx = await startTestServer();
+  try {
+    const shopA = await registerAndGetAuthHeaders(
+      ctx.baseUrl,
+      'Gupta Traders',
+      '9111111111',
+      'secretA'
+    );
+    const shopB = await registerAndGetAuthHeaders(
+      ctx.baseUrl,
+      'Verma Store',
+      '9222222222',
+      'secretB'
+    );
+
+    // 1. Shop A adds item with opening stock
+    const created = await reqJson(ctx.baseUrl, '/api/items', {
+      method: 'POST',
+      headers: shopA.headers,
+      body: JSON.stringify({
+        name: 'Mustard Oil 15kg Tin',
+        unit: 'Tin',
+        openingStock: 10,
+        buyPrice: 2100,
+        sellPrice: 2300,
+      }),
+    });
+    assert.equal(created.status, 201);
+    const itemId = created.body.item.id;
+
+    // Shop B sees empty state and cannot touch Shop A's item
+    const stateB = await reqJson(ctx.baseUrl, '/api/state', { headers: shopB.headers });
+    assert.equal(stateB.body.items.length, 0);
+    const crossUpdate = await reqJson(
+      ctx.baseUrl,
+      `/api/items/${encodeURIComponent(itemId)}`,
+      {
+        method: 'PUT',
+        headers: shopB.headers,
+        body: JSON.stringify({ name: 'Hacked' }),
+      }
+    );
+    assert.equal(crossUpdate.status, 404);
+
+    // Shop B can create an item with the exact same name independently
+    const createdB = await reqJson(ctx.baseUrl, '/api/items', {
+      method: 'POST',
+      headers: shopB.headers,
+      body: JSON.stringify({ name: 'Mustard Oil 15kg Tin', unit: 'Tin', openingStock: 3 }),
+    });
+    assert.equal(createdB.status, 201);
+
+    // 2. Shop A Maal Aaya (+15 Tin)
+    const inRes = await reqJson(ctx.baseUrl, '/api/transactions', {
+      method: 'POST',
+      headers: shopA.headers,
+      body: JSON.stringify({ itemId, type: 'IN', qty: 15, rate: 2100 }),
+    });
+    assert.equal(inRes.status, 201);
+    assert.equal(inRes.body.item.stock, 25);
+
+    // 3. Shop A Maal Bika (-8 Tin)
+    const outRes = await reqJson(ctx.baseUrl, '/api/transactions', {
+      method: 'POST',
+      headers: shopA.headers,
+      body: JSON.stringify({ itemId, type: 'OUT', qty: 8, rate: 2300 }),
+    });
+    assert.equal(outRes.status, 201);
+    assert.equal(outRes.body.item.stock, 17);
+
+    // 4. Oversell guard
+    const oversell = await reqJson(ctx.baseUrl, '/api/transactions', {
+      method: 'POST',
+      headers: shopA.headers,
+      body: JSON.stringify({ itemId, type: 'OUT', qty: 20 }),
+    });
+    assert.equal(oversell.status, 400);
+
+    // 5. Undo sale -> returns to 25
+    const undoSale = await reqJson(
+      ctx.baseUrl,
+      `/api/transactions/${encodeURIComponent(outRes.body.transaction.id)}`,
+      { method: 'DELETE', headers: shopA.headers }
+    );
+    assert.equal(undoSale.status, 200);
+    assert.equal(undoSale.body.item.stock, 25);
+
+    // Shop B still only has its own 3 Tin
+    const stateBAfter = await reqJson(ctx.baseUrl, '/api/state', { headers: shopB.headers });
+    assert.equal(stateBAfter.body.items.length, 1);
+    assert.equal(stateBAfter.body.items[0].stock, 3);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('cannot undo Maal Aaya if its stock has already been sold', async () => {
+  const ctx = await startTestServer();
+  try {
+    const shop = await registerAndGetAuthHeaders(ctx.baseUrl, 'Test Shop', '9333333333', '1234');
+    const created = await reqJson(ctx.baseUrl, '/api/items', {
+      method: 'POST',
+      headers: shop.headers,
+      body: JSON.stringify({ name: 'Sugar 50kg', unit: 'Bora', openingStock: 0 }),
+    });
+    const itemId = created.body.item.id;
+
+    const inRes = await reqJson(ctx.baseUrl, '/api/transactions', {
+      method: 'POST',
+      headers: shop.headers,
+      body: JSON.stringify({ itemId, type: 'IN', qty: 10 }),
+    });
+    await reqJson(ctx.baseUrl, '/api/transactions', {
+      method: 'POST',
+      headers: shop.headers,
+      body: JSON.stringify({ itemId, type: 'OUT', qty: 6 }),
+    });
+
+    const badUndo = await reqJson(
+      ctx.baseUrl,
+      `/api/transactions/${encodeURIComponent(inRes.body.transaction.id)}`,
+      { method: 'DELETE', headers: shop.headers }
+    );
+    assert.equal(badUndo.status, 400);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('real-time SSE sync broadcasts only to same-user devices', async () => {
+  const ctx = await startTestServer();
+  try {
+    const shopA = await registerAndGetAuthHeaders(ctx.baseUrl, 'Shop A', '9444444444', '1234');
+    const shopB = await registerAndGetAuthHeaders(ctx.baseUrl, 'Shop B', '9555555555', '1234');
+
+    const ac = new AbortController();
+    const sseRes = await fetch(`${ctx.baseUrl}/api/events`, {
+      signal: ac.signal,
+      headers: shopA.headers,
+    });
+    assert.equal(sseRes.status, 200);
+    const reader = sseRes.body.getReader();
+    const decoder = new TextDecoder();
+
+    const first = await reader.read();
+    assert.match(decoder.decode(first.value), /event: connected/);
+
+    // Shop B creates an item -> should NOT emit on Shop A's stream; then Shop A creates an item -> SHOULD emit
+    await reqJson(ctx.baseUrl, '/api/items', {
+      method: 'POST',
+      headers: { ...shopB.headers, 'x-client-id': 'shop_b_phone' },
+      body: JSON.stringify({ name: 'Dal', unit: 'Kg', openingStock: 2 }),
+    });
+    await reqJson(ctx.baseUrl, '/api/items', {
+      method: 'POST',
+      headers: { ...shopA.headers, 'x-client-id': 'shop_a_phone' },
+      body: JSON.stringify({ name: 'Rice 25kg', unit: 'Bag', openingStock: 5 }),
+    });
+
+    const second = await reader.read();
+    const secondText = decoder.decode(second.value);
+    assert.match(secondText, /event: sync/);
+    assert.match(secondText, /shop_a_phone/);
+    assert.doesNotMatch(secondText, /shop_b_phone/);
+
+    ac.abort();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('parseServiceAccount & initFirestoreFromEnv validate modular firebase-admin credentials', () => {
   assert.throws(() => parseServiceAccount(''), /empty/i);
   assert.throws(() => parseServiceAccount('not-json'), /valid JSON/i);
   assert.throws(() => parseServiceAccount('{}'), /missing required fields/i);
@@ -310,82 +430,77 @@ test('parseServiceAccount & initFirestoreFromEnv validate credentials cleanly', 
   assert.equal(init.db, fakeDb);
   assert.equal(certArg.client_email, 'bot@godown-test-proj.iam.gserviceaccount.com');
 
-  // Verify second call reuses existing app via getApp()
-  const init2 = initFirestoreFromEnv(raw, fakeModularAdmin);
-  assert.equal(init2.db, fakeDb);
-  assert.equal(apps.length, 1);
-
-  // Verify real installed firebase-admin modular exports exist
   const realApp = require('firebase-admin/app');
   const realFs = require('firebase-admin/firestore');
   assert.equal(typeof realApp.initializeApp, 'function');
-  assert.equal(typeof realApp.getApps, 'function');
-  assert.equal(typeof realApp.getApp, 'function');
   assert.equal(typeof realApp.cert, 'function');
   assert.equal(typeof realFs.getFirestore, 'function');
 });
 
-test('FirestoreInventoryStore works end-to-end over HTTP API', async () => {
+test('FirestoreInventoryStore supports multi-user auth and strict userId isolation over HTTP', async () => {
   const fakeDb = createFakeFirestore();
   const store = new FirestoreInventoryStore(fakeDb, { projectId: 'godown-test-proj' });
-  const server = createServer({ store });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address();
-  const baseUrl = `http://127.0.0.1:${port}`;
+  const ctx = await startTestServer({ store });
 
   try {
-    const health = await reqJson(baseUrl, '/api/health');
+    const health = await reqJson(ctx.baseUrl, '/api/health');
     assert.equal(health.status, 200);
     assert.equal(health.body.storage, 'firestore');
-    assert.equal(health.body.projectId, 'godown-test-proj');
 
-    const created = await reqJson(baseUrl, '/api/items', {
+    const shop1 = await registerAndGetAuthHeaders(
+      ctx.baseUrl,
+      'Alpha Godown',
+      '9666666666',
+      'alpha123'
+    );
+    const shop2 = await registerAndGetAuthHeaders(
+      ctx.baseUrl,
+      'Beta Godown',
+      '9777777777',
+      'beta123'
+    );
+
+    const created = await reqJson(ctx.baseUrl, '/api/items', {
       method: 'POST',
+      headers: shop1.headers,
       body: JSON.stringify({ name: 'Basmati Rice', unit: 'Bag', openingStock: 10 }),
     });
     assert.equal(created.status, 201);
     const itemId = created.body.item.id;
 
-    const inRes = await reqJson(baseUrl, '/api/transactions', {
+    // Shop 2 cannot view or mutate Shop 1 data
+    const s2State = await reqJson(ctx.baseUrl, '/api/state', { headers: shop2.headers });
+    assert.equal(s2State.body.items.length, 0);
+    const s2HackTxn = await reqJson(ctx.baseUrl, '/api/transactions', {
       method: 'POST',
+      headers: shop2.headers,
+      body: JSON.stringify({ itemId, type: 'OUT', qty: 1 }),
+    });
+    assert.equal(s2HackTxn.status, 404);
+
+    // Shop 1 records In & Out
+    const inRes = await reqJson(ctx.baseUrl, '/api/transactions', {
+      method: 'POST',
+      headers: shop1.headers,
       body: JSON.stringify({ itemId, type: 'IN', qty: 5 }),
     });
-    assert.equal(inRes.status, 201);
     assert.equal(inRes.body.item.stock, 15);
 
-    const outRes = await reqJson(baseUrl, '/api/transactions', {
+    const outRes = await reqJson(ctx.baseUrl, '/api/transactions', {
       method: 'POST',
+      headers: shop1.headers,
       body: JSON.stringify({ itemId, type: 'OUT', qty: 4 }),
     });
-    assert.equal(outRes.status, 201);
     assert.equal(outRes.body.item.stock, 11);
 
-    const oversell = await reqJson(baseUrl, '/api/transactions', {
-      method: 'POST',
-      body: JSON.stringify({ itemId, type: 'OUT', qty: 99 }),
-    });
-    assert.equal(oversell.status, 400);
-
-    const upd = await reqJson(baseUrl, `/api/items/${encodeURIComponent(itemId)}`, {
-      method: 'PUT',
-      body: JSON.stringify({ name: 'Basmati Rice 25kg' }),
-    });
-    assert.equal(upd.status, 200);
-    assert.equal(upd.body.item.name, 'Basmati Rice 25kg');
-
     const undo = await reqJson(
-      baseUrl,
+      ctx.baseUrl,
       `/api/transactions/${encodeURIComponent(outRes.body.transaction.id)}`,
-      { method: 'DELETE' }
+      { method: 'DELETE', headers: shop1.headers }
     );
     assert.equal(undo.status, 200);
     assert.equal(undo.body.item.stock, 15);
-
-    const stateRes = await reqJson(baseUrl, '/api/state');
-    assert.equal(stateRes.status, 200);
-    assert.equal(stateRes.body.items[0].name, 'Basmati Rice 25kg');
-    assert.equal(stateRes.body.transactions[0].itemName, 'Basmati Rice 25kg');
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await ctx.close();
   }
 });

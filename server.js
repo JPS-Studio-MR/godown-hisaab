@@ -8,6 +8,9 @@ const {
   initFirestoreFromEnv,
 } = require('./lib/firestore-store');
 
+const SESSION_COOKIE_NAME = 'godown_session';
+const SESSION_MAX_AGE_SEC = 30 * 24 * 60 * 60;
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -18,13 +21,50 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...extraHeaders,
   });
   res.end(body);
+}
+
+function parseCookies(cookieHeader) {
+  const map = {};
+  if (!cookieHeader) return map;
+  for (const part of String(cookieHeader).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) map[k] = decodeURIComponent(v);
+  }
+  return map;
+}
+
+function extractSessionToken(req) {
+  const authHeader = String(req.headers.authorization || '');
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+  const cookies = parseCookies(req.headers.cookie);
+  return cookies[SESSION_COOKIE_NAME] || '';
+}
+
+function buildSessionCookie(req, token, maxAgeSec = SESSION_MAX_AGE_SEC) {
+  const isHttps =
+    req.headers['x-forwarded-proto'] === 'https' || Boolean(req.socket.encrypted);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSec}`,
+  ];
+  if (isHttps) parts.push('Secure');
+  return parts.join('; ');
 }
 
 function readJsonBody(req) {
@@ -91,34 +131,44 @@ function createStore(options = {}) {
 function createServer(options = {}) {
   const publicDir = options.publicDir || path.join(__dirname, 'public');
   const store = createStore(options);
-  const sseClients = new Set();
+  const sseClients = new Set(); // Set<{ res, userId }>
   let revision = Date.now();
 
-  function broadcastSync(sourceClientId = '') {
+  function broadcastSync(userId, sourceClientId = '') {
     revision = Date.now();
     const payload = `event: sync\ndata: ${JSON.stringify({
       rev: revision,
       sourceClientId,
     })}\n\n`;
-    for (const clientRes of sseClients) {
+    for (const client of sseClients) {
+      if (client.userId !== userId) continue;
       try {
-        clientRes.write(payload);
+        client.res.write(payload);
       } catch {
-        sseClients.delete(clientRes);
+        sseClients.delete(client);
       }
     }
   }
 
   const heartbeat = setInterval(() => {
-    for (const clientRes of sseClients) {
+    for (const client of sseClients) {
       try {
-        clientRes.write(': ping\n\n');
+        client.res.write(': ping\n\n');
       } catch {
-        sseClients.delete(clientRes);
+        sseClients.delete(client);
       }
     }
   }, 25000);
   heartbeat.unref();
+
+  async function requireAuth(req) {
+    const token = extractSessionToken(req);
+    const user = await store.getSessionUser(token);
+    if (!user) {
+      throw new AppError('Pehle login karein (Authentication required).', 401);
+    }
+    return { user, token };
+  }
 
   const server = http.createServer(async (req, res) => {
     const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -127,24 +177,47 @@ function createServer(options = {}) {
     const clientId = String(req.headers['x-client-id'] || '');
 
     try {
-      // Real-time Server-Sent Events stream for Android / iOS / PC auto-sync
-      if (pathname === '/api/events' && method === 'GET') {
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream; charset=utf-8',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-        });
-        res.write(
-          `event: connected\ndata: ${JSON.stringify({ rev: revision })}\n\n`
-        );
-        sseClients.add(res);
-        req.on('close', () => {
-          sseClients.delete(res);
-        });
-        return;
+      // --- Auth Routes ---
+      if (pathname === '/api/auth/me' && method === 'GET') {
+        const token = extractSessionToken(req);
+        const user = await store.getSessionUser(token);
+        return sendJson(res, 200, { user });
       }
 
-      // API Routes
+      if (pathname === '/api/auth/register' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const { user, token } = await store.registerUser(body);
+        return sendJson(
+          res,
+          201,
+          { user, token },
+          { 'Set-Cookie': buildSessionCookie(req, token) }
+        );
+      }
+
+      if (pathname === '/api/auth/login' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const { user, token } = await store.loginUser(body);
+        return sendJson(
+          res,
+          200,
+          { user, token },
+          { 'Set-Cookie': buildSessionCookie(req, token) }
+        );
+      }
+
+      if (pathname === '/api/auth/logout' && method === 'POST') {
+        const token = extractSessionToken(req);
+        await store.logoutSession(token);
+        return sendJson(
+          res,
+          200,
+          { ok: true },
+          { 'Set-Cookie': buildSessionCookie(req, '', 0) }
+        );
+      }
+
+      // --- Public Health / Network Routes ---
       if (pathname === '/api/health' && method === 'GET') {
         return sendJson(res, 200, {
           ok: true,
@@ -165,15 +238,37 @@ function createServer(options = {}) {
         });
       }
 
+      // --- Authenticated Real-Time SSE Stream (per-user isolated) ---
+      if (pathname === '/api/events' && method === 'GET') {
+        const { user } = await requireAuth(req);
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+        });
+        res.write(
+          `event: connected\ndata: ${JSON.stringify({ rev: revision, userId: user.id })}\n\n`
+        );
+        const clientEntry = { res, userId: user.id };
+        sseClients.add(clientEntry);
+        req.on('close', () => {
+          sseClients.delete(clientEntry);
+        });
+        return;
+      }
+
+      // --- Authenticated & User-Isolated Inventory Routes ---
       if (pathname === '/api/state' && method === 'GET') {
-        const state = await store.getState();
+        const { user } = await requireAuth(req);
+        const state = await store.getState(user.id);
         return sendJson(res, 200, { ...state, rev: revision });
       }
 
       if (pathname === '/api/items' && method === 'POST') {
+        const { user } = await requireAuth(req);
         const body = await readJsonBody(req);
-        const result = await store.addItem(body);
-        broadcastSync(clientId);
+        const result = await store.addItem(user.id, body);
+        broadcastSync(user.id, clientId);
         return sendJson(res, 201, result);
       }
 
@@ -181,49 +276,56 @@ function createServer(options = {}) {
       if (itemMatch) {
         const itemId = decodeURIComponent(itemMatch[1]);
         if (method === 'PUT') {
+          const { user } = await requireAuth(req);
           const body = await readJsonBody(req);
-          const item = await store.updateItem(itemId, body);
-          broadcastSync(clientId);
+          const item = await store.updateItem(user.id, itemId, body);
+          broadcastSync(user.id, clientId);
           return sendJson(res, 200, { item });
         }
         if (method === 'DELETE') {
-          const result = await store.deleteItem(itemId);
-          broadcastSync(clientId);
+          const { user } = await requireAuth(req);
+          const result = await store.deleteItem(user.id, itemId);
+          broadcastSync(user.id, clientId);
           return sendJson(res, 200, result);
         }
       }
 
       if (pathname === '/api/transactions' && method === 'POST') {
+        const { user } = await requireAuth(req);
         const body = await readJsonBody(req);
-        const result = await store.recordTransaction(body);
-        broadcastSync(clientId);
+        const result = await store.recordTransaction(user.id, body);
+        broadcastSync(user.id, clientId);
         return sendJson(res, 201, result);
       }
 
       const txnMatch = pathname.match(/^\/api\/transactions\/([^/]+)$/);
       if (txnMatch && method === 'DELETE') {
+        const { user } = await requireAuth(req);
         const txnId = decodeURIComponent(txnMatch[1]);
-        const result = await store.deleteTransaction(txnId);
-        broadcastSync(clientId);
+        const result = await store.deleteTransaction(user.id, txnId);
+        broadcastSync(user.id, clientId);
         return sendJson(res, 200, result);
       }
 
       if (pathname === '/api/seed' && method === 'POST') {
-        const state = await store.seedDemoData();
-        broadcastSync(clientId);
+        const { user } = await requireAuth(req);
+        const state = await store.seedDemoData(user.id);
+        broadcastSync(user.id, clientId);
         return sendJson(res, 200, state);
       }
 
       if (pathname === '/api/import' && method === 'POST') {
+        const { user } = await requireAuth(req);
         const body = await readJsonBody(req);
-        const state = await store.importState(body);
-        broadcastSync(clientId);
+        const state = await store.importState(user.id, body);
+        broadcastSync(user.id, clientId);
         return sendJson(res, 200, state);
       }
 
       if (pathname === '/api/reset' && method === 'POST') {
-        const state = await store.resetAll();
-        broadcastSync(clientId);
+        const { user } = await requireAuth(req);
+        const state = await store.resetAll(user.id);
+        broadcastSync(user.id, clientId);
         return sendJson(res, 200, state);
       }
 
@@ -249,7 +351,11 @@ function createServer(options = {}) {
       const ext = path.extname(filePath).toLowerCase();
       const contentType = MIME_TYPES[ext] || 'application/octet-stream';
       const content = fs.readFileSync(filePath);
-      res.writeHead(200, { 'Content-Type': contentType });
+      const headers = { 'Content-Type': contentType };
+      if (safePath === '/sw.js' || safePath === '\\sw.js') {
+        headers['Cache-Control'] = 'no-cache';
+      }
+      res.writeHead(200, headers);
       res.end(content);
     } catch (err) {
       if (err instanceof AppError) {
@@ -262,9 +368,9 @@ function createServer(options = {}) {
 
   server.on('close', () => {
     clearInterval(heartbeat);
-    for (const clientRes of sseClients) {
+    for (const client of sseClients) {
       try {
-        clientRes.end();
+        client.res.end();
       } catch {}
     }
     sseClients.clear();
