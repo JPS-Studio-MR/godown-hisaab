@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Godown Hisaab" />
   <title>Godown Hisaab — Maal Aaya / Bika & Live Inventory</title>
   <link rel="manifest" href="/manifest.json" />
@@ -501,22 +501,22 @@
         <div class="form-row">
           <div class="form-group" id="openingStockGroup">
             <label for="itemOpeningStock">Abhi Godown Mein Kitna Hai? (Opening)</label>
-            <input type="number" id="itemOpeningStock" step="any" min="0" value="0" />
+            <input type="number" id="itemOpeningStock" step="any" min="0" placeholder="0" />
           </div>
           <div class="form-group">
             <label for="itemMinStock">Low Stock Alert Limit</label>
-            <input type="number" id="itemMinStock" step="any" min="0" value="5" />
+            <input type="number" id="itemMinStock" step="any" min="0" placeholder="5" />
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label for="itemBuyPrice">Kharid Rate (Purchase ₹)</label>
-            <input type="number" id="itemBuyPrice" step="any" min="0" value="0" />
+            <input type="number" id="itemBuyPrice" step="any" min="0" placeholder="0" />
           </div>
           <div class="form-group">
             <label for="itemSellPrice">Bikri Rate (Selling ₹)</label>
-            <input type="number" id="itemSellPrice" step="any" min="0" value="0" />
+            <input type="number" id="itemSellPrice" step="any" min="0" placeholder="0" />
           </div>
         </div>
 

@@ -1187,9 +1187,9 @@
       $('itemName').value = item.name;
       $('itemUnit').value = item.unit || 'Pcs';
       $('itemCategory').value = item.category || 'General';
-      $('itemMinStock').value = item.minStock;
-      $('itemBuyPrice').value = item.buyPrice;
-      $('itemSellPrice').value = item.sellPrice;
+      $('itemMinStock').value = item.minStock > 0 ? item.minStock : '';
+      $('itemBuyPrice').value = item.buyPrice > 0 ? item.buyPrice : '';
+      $('itemSellPrice').value = item.sellPrice > 0 ? item.sellPrice : '';
       $('itemLocation').value = item.location || 'Main Godown';
       $('itemSku').value = item.sku || '';
       $('openingStockGroup').classList.add('hidden');
@@ -1197,10 +1197,10 @@
       $('editItemId').value = '';
       $('itemModalTitle').textContent = 'Naya Item Add Karein';
       $('itemSubmitBtn').textContent = 'Save Item';
-      $('itemMinStock').value = 5;
-      $('itemOpeningStock').value = 0;
-      $('itemBuyPrice').value = 0;
-      $('itemSellPrice').value = 0;
+      $('itemMinStock').value = '';
+      $('itemOpeningStock').value = '';
+      $('itemBuyPrice').value = '';
+      $('itemSellPrice').value = '';
       $('itemLocation').value = 'Main Godown';
       $('openingStockGroup').classList.remove('hidden');
     }
@@ -1682,18 +1682,23 @@
       e.preventDefault();
       $('itemError').classList.add('hidden');
       const editId = $('editItemId').value;
+      const minRaw = $('itemMinStock').value.trim();
+      const buyRaw = $('itemBuyPrice').value.trim();
+      const sellRaw = $('itemSellPrice').value.trim();
+      const openRaw = $('itemOpeningStock').value.trim();
+
       const payload = {
         name: $('itemName').value.trim(),
         unit: $('itemUnit').value,
         category: $('itemCategory').value.trim() || 'General',
-        minStock: Number($('itemMinStock').value || 0),
-        buyPrice: Number($('itemBuyPrice').value || 0),
-        sellPrice: Number($('itemSellPrice').value || 0),
+        minStock: minRaw === '' ? (editId ? 0 : 5) : Number(minRaw),
+        buyPrice: buyRaw === '' ? 0 : Number(buyRaw),
+        sellPrice: sellRaw === '' ? 0 : Number(sellRaw),
         location: $('itemLocation').value.trim() || 'Main Godown',
         sku: $('itemSku').value.trim(),
       };
       if (!editId) {
-        payload.openingStock = Number($('itemOpeningStock').value || 0);
+        payload.openingStock = openRaw === '' ? 0 : Number(openRaw);
       }
 
       try {
