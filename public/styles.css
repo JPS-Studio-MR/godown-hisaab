@@ -2354,6 +2354,23 @@ body {
   text-decoration: underline;
 }
 
+.privacy-footer-link {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.privacy-footer-link:hover {
+  color: var(--primary);
+}
+
+.sheet-legal-footer {
+  text-align: center;
+  padding: 10px 4px 2px;
+}
+
 @media (max-width: 768px) {
   .promo-slide {
     flex-direction: column;

@@ -439,6 +439,14 @@ test('server serves notices.json with notifications & carouselAds and clean head
     assert.ok(html.includes('id="btnNotificationBell"'));
     assert.ok(html.includes('id="promoCarouselSection"'));
     assert.ok(html.includes('id="noticesModal"'));
+    assert.ok(html.includes('href="/privacy.html"'));
+
+    const privRes = await fetch(`${ctx.baseUrl}/privacy.html`);
+    assert.equal(privRes.status, 200);
+    const privHtml = await privRes.text();
+    assert.ok(privHtml.includes('Privacy Policy — Godown Hisaab'));
+    assert.ok(privHtml.includes('pawansaini0064@gmail.com'));
+    assert.ok(privHtml.includes('Limited Use'));
   } finally {
     await ctx.close();
   }

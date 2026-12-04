@@ -1,7 +1,8 @@
-const CACHE_NAME = 'godown-hisaab-v9';
+const CACHE_NAME = 'godown-hisaab-v10';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/privacy.html',
   '/styles.css',
   '/inventory-core.js',
   '/drive-sync.js',
