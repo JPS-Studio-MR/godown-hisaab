@@ -1,4 +1,4 @@
-const CACHE_NAME = 'godown-hisaab-v18';
+const CACHE_NAME = 'godown-hisaab-v19';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

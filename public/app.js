@@ -2477,11 +2477,12 @@
 
     for (const it of state.items) {
       const stock = Number(it.stock || 0);
+      const loose = Number(it.looseStock || 0);
       totalQty += stock;
       totalBuyVal += stock * Number(it.buyPrice || 0);
       totalSellVal += stock * Number(it.sellPrice || 0);
-      if (stock <= 0) zeroCount++;
-      if (stock <= Number(it.minStock || 0)) lowItems.push(it);
+      if (stock <= 0 && loose <= 0) zeroCount++;
+      if (stock <= Number(it.minStock || 0) && loose === 0) lowItems.push(it);
     }
 
     let todayIn = 0;
@@ -2571,16 +2572,6 @@
           : currentLang === 'punjabi'
           ? `${lowItems.length} ਆਈਟਮ ਘੱਟ ਜਾਂ ਖਤਮ ਹੋ ਰਹੇ ਹਨ!`
           : `${lowItems.length} item(s) kam ya khatam ho rahe hain!`;
-      $('lowStockChips').innerHTML = lowItems
-        .slice(0, 6)
-        .map(
-          (it) => `
-          <span class="alert-chip">
-            <strong>${esc(it.name)}</strong>: ${esc(formatStockDisplay(it))}
-            <button type="button" data-quick-in="${esc(it.id)}">${esc(t('btnInShort'))}</button>
-          </span>`
-        )
-        .join('');
     }
 
     const hasItems = state.items.length > 0;
@@ -4840,14 +4831,24 @@
       );
     });
 
-    // Low stock shortcuts
+    // Low stock shortcuts (whole compact bar + View Stock link + Low KPI card)
     const showLowOnly = () => {
       navigateTo('stock');
       stockFilters.status = 'LOW';
       renderStockPage();
     };
     $('btnKpiLowStock').addEventListener('click', showLowOnly);
-    $('btnShowOnlyLow').addEventListener('click', showLowOnly);
+    $('btnShowOnlyLow').addEventListener('click', (e) => {
+      e.stopPropagation();
+      showLowOnly();
+    });
+    $('lowStockBanner').addEventListener('click', showLowOnly);
+    $('lowStockBanner').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showLowOnly();
+      }
+    });
 
     // Home dashboard quick A-Z search
     if ($('homeQuickSearch')) {

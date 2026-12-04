@@ -215,16 +215,13 @@
             </div>
           </section>
 
-          <!-- Low Stock Alert Banner -->
-          <div class="alert-banner hidden" id="lowStockBanner" aria-live="polite">
-            <div class="alert-banner-header">
-              <div class="alert-title-wrap">
-                <span class="alert-dot"></span>
-                <strong id="lowStockBannerTitle">Maal Khatam Hone Wala Hai!</strong>
-              </div>
-              <button class="btn-link" id="btnShowOnlyLow" type="button" data-i18n="btnViewStock">View Stock →</button>
+          <!-- Compact Low Stock Alert Bar -->
+          <div class="alert-banner hidden" id="lowStockBanner" role="button" tabindex="0" aria-live="polite">
+            <div class="alert-title-wrap">
+              <span class="alert-dot" aria-hidden="true"></span>
+              <span class="alert-banner-text" id="lowStockBannerTitle">5 item(s) running low or out of stock!</span>
             </div>
-            <div class="alert-chips" id="lowStockChips"></div>
+            <button class="btn-link alert-view-link" id="btnShowOnlyLow" type="button" data-i18n="btnViewStock">View Stock →</button>
           </div>
 
           <!-- Recent Activity Preview / Empty Welcome -->

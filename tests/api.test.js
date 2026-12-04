@@ -849,6 +849,9 @@ test('computeInvoiceNetRates handles net-rate, discount-only, tax-inclusive, and
     assert.ok(!html.includes('id="btnStockSortDir"'));
     assert.ok(!html.includes('id="btnLedgerSortDir"'));
     assert.ok(!html.includes('id="btnReportSortDir"'));
+    assert.ok(html.includes('id="lowStockBanner"'));
+    assert.ok(html.includes('id="btnShowOnlyLow"'));
+    assert.ok(!html.includes('id="lowStockChips"'));
 
     // Verify pure English I18N block has zero Hinglish words (excluding brand name "Godown Hisaab")
     const appJsRes = await fetch(`${ctx.baseUrl}/app.js`);
