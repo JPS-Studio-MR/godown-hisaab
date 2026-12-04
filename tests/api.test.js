@@ -400,17 +400,24 @@ test('/api/scan-bill extracts items via Gemini 3.5 Flash-Lite and normalizes uni
   }
 });
 
-test('/api/scan-bill falls back from gemini-3.5-flash-lite to gemini-2.5-flash and translates location block error', async () => {
+test('/api/scan-bill falls back from gemini-3.5-flash-lite to gemini-2.5-flash-lite and gemini-2.5-flash on 404/503/429 and translates location block error', async () => {
   const calledModels = [];
   const fakeFetchFallback = async (url) => {
-    if (url.includes('gemini-3.5-flash-lite')) {
+    if (url.includes('models/gemini-3.5-flash-lite:')) {
       calledModels.push('3.5-lite');
       return new Response(
-        JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-3.5-flash-lite is not found' } }),
-        { status: 404 }
+        JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'This model is currently experiencing high demand.' } }),
+        { status: 503 }
       );
     }
-    if (url.includes('gemini-2.5-flash')) {
+    if (url.includes('models/gemini-2.5-flash-lite:')) {
+      calledModels.push('2.5-flash-lite');
+      return new Response(
+        JSON.stringify({ error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded' } }),
+        { status: 429 }
+      );
+    }
+    if (url.includes('models/gemini-2.5-flash:')) {
       calledModels.push('2.5-flash');
       return new Response(
         JSON.stringify({
@@ -428,7 +435,11 @@ test('/api/scan-bill falls back from gemini-3.5-flash-lite to gemini-2.5-flash a
     return new Response('{}', { status: 404 });
   };
 
-  const ctx1 = await startTestServer({ geminiApiKey: 'k1', fetchFn: fakeFetchFallback });
+  const ctx1 = await startTestServer({
+    geminiApiKey: 'k1',
+    geminiRetryDelayMs: 20,
+    fetchFn: fakeFetchFallback,
+  });
   try {
     const res = await fetch(`${ctx1.baseUrl}/api/scan-bill`, {
       method: 'POST',
@@ -437,8 +448,9 @@ test('/api/scan-bill falls back from gemini-3.5-flash-lite to gemini-2.5-flash a
     });
     assert.equal(res.status, 200);
     const data = await res.json();
-    assert.deepEqual(calledModels, ['3.5-lite', '2.5-flash']);
+    assert.deepEqual(calledModels, ['3.5-lite', '2.5-flash-lite', '2.5-flash']);
     assert.equal(data.items[0].itemName, 'Sugar');
+    assert.equal(data.modelUsed, 'gemini-2.5-flash');
   } finally {
     await ctx1.close();
   }
@@ -449,7 +461,7 @@ test('/api/scan-bill falls back from gemini-3.5-flash-lite to gemini-2.5-flash a
       { status: 400 }
     );
 
-  const ctx2 = await startTestServer({ geminiApiKey: 'k2', fetchFn: fakeFetchRegion });
+  const ctx2 = await startTestServer({ geminiApiKey: 'k2', geminiRetryDelayMs: 10, fetchFn: fakeFetchRegion });
   try {
     const res = await fetch(`${ctx2.baseUrl}/api/scan-bill`, {
       method: 'POST',
@@ -656,4 +668,66 @@ test('Customer sync, support tickets, webhook forwarding, and owner-only Admin A
     await ctx.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('DriveSync preserves businessProfile without overwriting saved local fields with empty cloud data', async () => {
+  const localBp = {
+    ownerName: 'Ramesh Gupta',
+    email: 'ramesh@example.com',
+    shopName: 'Gupta Kirana & Traders',
+    phone: '9876543210',
+    city: 'Jaipur',
+    businessType: 'Wholesaler',
+    updatedAt: '2026-12-05T01:00:00.000Z',
+  };
+
+  // Empty remote object must NOT wipe local business profile
+  const mergedEmptyRemote = DriveSync.mergeBusinessProfiles(localBp, {
+    ownerName: 'Ramesh Gupta',
+    email: 'ramesh@example.com',
+    shopName: '',
+    phone: '',
+    city: '',
+  });
+  assert.equal(mergedEmptyRemote.shopName, 'Gupta Kirana & Traders');
+  assert.equal(mergedEmptyRemote.phone, '9876543210');
+  assert.equal(mergedEmptyRemote.city, 'Jaipur');
+
+  // Newer remote non-empty profile wins and retains missing fields from local
+  const mergedNewerRemote = DriveSync.mergeBusinessProfiles(localBp, {
+    shopName: 'Gupta Mega Mart',
+    phone: '9998887776',
+    updatedAt: '2026-12-05T02:00:00.000Z',
+  });
+  assert.equal(mergedNewerRemote.shopName, 'Gupta Mega Mart');
+  assert.equal(mergedNewerRemote.phone, '9998887776');
+  assert.equal(mergedNewerRemote.city, 'Jaipur');
+
+  // Verify Drive upload & download round-trip retains businessProfile
+  let storedPayload = null;
+  const fakeFetch = async (url, options = {}) => {
+    if (url.includes('uploadType=media')) {
+      storedPayload = JSON.parse(options.body);
+      return new Response(
+        JSON.stringify({ id: 'f1', name: DriveSync.DATA_FILE_NAME, modifiedTime: '2026-12-05T02:05:00Z' }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('alt=media')) {
+      return new Response(JSON.stringify(storedPayload), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  await DriveSync.updateAppDataFile(
+    'tok',
+    'f1',
+    { items: [], transactions: [], businessProfile: mergedNewerRemote },
+    fakeFetch
+  );
+  assert.equal(storedPayload.businessProfile.shopName, 'Gupta Mega Mart');
+
+  const downloaded = await DriveSync.downloadAppDataFile('tok', 'f1', fakeFetch);
+  assert.equal(downloaded.businessProfile.shopName, 'Gupta Mega Mart');
+  assert.equal(downloaded.businessProfile.phone, '9998887776');
 });

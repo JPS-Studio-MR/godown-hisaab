@@ -77,6 +77,88 @@
     return files[0] || null;
   }
 
+  function normalizeBusinessProfile(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const ownerName = String(raw.ownerName || raw.name || '').trim();
+    const email = String(raw.email || '').trim();
+    const shopName = String(raw.shopName || '').trim();
+    const phone = String(raw.phone || '').trim();
+    const city = String(raw.city || '').trim();
+    const businessType = String(raw.businessType || '').trim();
+    const updatedAt = String(raw.updatedAt || raw.profileUpdatedAt || '').trim();
+    if (!ownerName && !email && !shopName && !phone && !city && !businessType) {
+      return null;
+    }
+    return {
+      ownerName,
+      email,
+      shopName,
+      phone,
+      city,
+      businessType: businessType || (shopName || phone || city ? 'Wholesaler' : ''),
+      updatedAt,
+    };
+  }
+
+  function hasBusinessDetails(bp) {
+    if (!bp || typeof bp !== 'object') return false;
+    return Boolean(
+      String(bp.shopName || '').trim() ||
+        String(bp.phone || '').trim() ||
+        String(bp.city || '').trim()
+    );
+  }
+
+  function mergeBusinessProfiles(localProfile, remoteProfile) {
+    const local = normalizeBusinessProfile(localProfile);
+    const remote = normalizeBusinessProfile(remoteProfile);
+    if (!local) return remote;
+    if (!remote) return local;
+
+    const localHasBiz = hasBusinessDetails(local);
+    const remoteHasBiz = hasBusinessDetails(remote);
+
+    let primary = local;
+    let fallback = remote;
+    if (remoteHasBiz && !localHasBiz) {
+      primary = remote;
+      fallback = local;
+    } else if (remoteHasBiz && localHasBiz) {
+      const localTs = Date.parse(local.updatedAt || '') || 0;
+      const remoteTs = Date.parse(remote.updatedAt || '') || 0;
+      if (remoteTs > localTs) {
+        primary = remote;
+        fallback = local;
+      }
+    }
+
+    const pick = (a, b) => String(a || '').trim() || String(b || '').trim();
+    const pTs = Date.parse(primary.updatedAt || '') || 0;
+    const fTs = Date.parse(fallback.updatedAt || '') || 0;
+    return {
+      ownerName: pick(primary.ownerName, fallback.ownerName),
+      email: pick(primary.email, fallback.email),
+      shopName: pick(primary.shopName, fallback.shopName),
+      phone: pick(primary.phone, fallback.phone),
+      city: pick(primary.city, fallback.city),
+      businessType: pick(primary.businessType, fallback.businessType) || 'Wholesaler',
+      updatedAt: pTs >= fTs ? primary.updatedAt || fallback.updatedAt : fallback.updatedAt || primary.updatedAt,
+    };
+  }
+
+  function buildDrivePayload(data) {
+    const payload = {
+      items: Array.isArray(data?.items) ? data.items : [],
+      transactions: Array.isArray(data?.transactions) ? data.transactions : [],
+      updatedAt: data?.updatedAt || new Date().toISOString(),
+    };
+    const bp = normalizeBusinessProfile(data?.businessProfile);
+    if (bp) {
+      payload.businessProfile = bp;
+    }
+    return payload;
+  }
+
   async function downloadAppDataFile(accessToken, fileId, fetchFn = fetch) {
     const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
       fileId
@@ -85,6 +167,7 @@
     return {
       items: Array.isArray(data?.items) ? data.items : [],
       transactions: Array.isArray(data?.transactions) ? data.transactions : [],
+      businessProfile: normalizeBusinessProfile(data?.businessProfile),
       updatedAt: data?.updatedAt || new Date().toISOString(),
     };
   }
@@ -96,13 +179,7 @@
       parents: ['appDataFolder'],
       mimeType: 'application/json',
     };
-    const payload = {
-      items: Array.isArray(initialData?.items) ? initialData.items : [],
-      transactions: Array.isArray(initialData?.transactions)
-        ? initialData.transactions
-        : [],
-      updatedAt: initialData?.updatedAt || new Date().toISOString(),
-    };
+    const payload = buildDrivePayload(initialData);
 
     const body =
       `--${boundary}\r\n` +
@@ -128,11 +205,7 @@
   }
 
   async function updateAppDataFile(accessToken, fileId, data, fetchFn = fetch) {
-    const payload = {
-      items: Array.isArray(data?.items) ? data.items : [],
-      transactions: Array.isArray(data?.transactions) ? data.transactions : [],
-      updatedAt: data?.updatedAt || new Date().toISOString(),
-    };
+    const payload = buildDrivePayload(data);
     return driveFetchJson(
       `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(
         fileId
@@ -289,6 +362,9 @@
     createAppDataFile,
     updateAppDataFile,
     loadOrCreateAppData,
+    normalizeBusinessProfile,
+    hasBusinessDetails,
+    mergeBusinessProfiles,
     createSyncQueue,
     withAutoRefresh,
     createDebouncedSync,

@@ -297,6 +297,9 @@ function createServer(options = {}) {
       : String(process.env.GEMINI_API_KEY || '')
   ).trim();
 
+  const geminiRetryDelayMs =
+    options.geminiRetryDelayMs !== undefined ? Number(options.geminiRetryDelayMs) : 1000;
+
   const customerSheetWebhook = (
     options.customerSheetWebhook !== undefined
       ? String(options.customerSheetWebhook)
@@ -684,48 +687,84 @@ function createServer(options = {}) {
           'Rules: purchaseRate is the per-unit rate (if only line total is shown, divide line total by quantity). Quantity and purchaseRate must be numbers.',
         ].join('\n');
 
+        const GEMINI_SCAN_MODELS = [
+          'gemini-3.5-flash-lite',
+          'gemini-2.5-flash-lite',
+          'gemini-2.5-flash',
+        ];
+
         const callGeminiModel = async (modelName) => {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
             geminiApiKey
           )}`;
-          const res = await fetchFn(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  parts: [
-                    { text: prompt },
-                    {
-                      inline_data: {
-                        mime_type: mimeType,
-                        data: rawBase64,
+          try {
+            const gRes = await fetchFn(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    parts: [
+                      { text: prompt },
+                      {
+                        inline_data: {
+                          mime_type: mimeType,
+                          data: rawBase64,
+                        },
                       },
-                    },
-                  ],
+                    ],
+                  },
+                ],
+                generationConfig: {
+                  temperature: 0.1,
+                  responseMimeType: 'application/json',
                 },
-              ],
-              generationConfig: {
-                temperature: 0.1,
-                responseMimeType: 'application/json',
-              },
-            }),
-          });
-          const json = await res.json().catch(() => ({}));
-          return { res, json };
+              }),
+            });
+            const json = await gRes.json().catch(() => ({}));
+            return { res: gRes, json };
+          } catch (err) {
+            return {
+              res: { ok: false, status: 503 },
+              json: { error: { status: 'UNAVAILABLE', message: err?.message || 'Gemini network error' } },
+            };
+          }
         };
 
-        let { res: geminiRes, json: geminiJson } = await callGeminiModel('gemini-3.5-flash-lite');
-        if (!geminiRes.ok) {
+        let geminiRes = { ok: false, status: 503 };
+        let geminiJson = {};
+        let usedModel = GEMINI_SCAN_MODELS[0];
+
+        for (let i = 0; i < GEMINI_SCAN_MODELS.length; i += 1) {
+          usedModel = GEMINI_SCAN_MODELS[i];
+          ({ res: geminiRes, json: geminiJson } = await callGeminiModel(usedModel));
+          if (geminiRes.ok) break;
+
           const errMsg = String(geminiJson?.error?.message || '');
           const errStatus = String(geminiJson?.error?.status || '');
-          const isModelUnsupported =
-            geminiRes.status === 404 ||
-            errStatus === 'NOT_FOUND' ||
-            /not found|not supported|deprecated|unknown model/i.test(errMsg);
-          if (isModelUnsupported) {
-            ({ res: geminiRes, json: geminiJson } = await callGeminiModel('gemini-2.5-flash'));
+          if (/user location is not supported|location is not supported/i.test(errMsg)) {
+            break;
           }
+
+          const isRetryableOrUnsupported =
+            geminiRes.status === 503 ||
+            geminiRes.status === 429 ||
+            geminiRes.status >= 500 ||
+            geminiRes.status === 404 ||
+            errStatus === 'UNAVAILABLE' ||
+            errStatus === 'RESOURCE_EXHAUSTED' ||
+            errStatus === 'NOT_FOUND' ||
+            /high demand|overloaded|unavailable|quota|rate limit|not found|not supported|deprecated|unknown model/i.test(
+              errMsg
+            );
+
+          if (isRetryableOrUnsupported && i < GEMINI_SCAN_MODELS.length - 1) {
+            if (geminiRetryDelayMs > 0) {
+              await new Promise((r) => setTimeout(r, geminiRetryDelayMs));
+            }
+            continue;
+          }
+          break;
         }
 
         if (!geminiRes.ok) {
@@ -733,6 +772,15 @@ function createServer(options = {}) {
           if (/user location is not supported|location is not supported/i.test(rawMsg)) {
             return sendJson(res, 502, {
               error: 'Server region unsupported hai — Render service ko US (Oregon/Ohio) region mein deploy karein.',
+            });
+          }
+          if (
+            geminiRes.status === 503 ||
+            geminiRes.status === 429 ||
+            /high demand|overloaded|quota|rate limit/i.test(rawMsg)
+          ) {
+            return sendJson(res, 503, {
+              error: 'AI server par abhi zyada load hai (high demand). 5 second baad dubara scan karein.',
             });
           }
           return sendJson(res, 502, { error: rawMsg });
@@ -765,6 +813,7 @@ function createServer(options = {}) {
             ? String(parsed.billDate).trim()
             : '',
           items,
+          modelUsed: usedModel,
         });
       }
 

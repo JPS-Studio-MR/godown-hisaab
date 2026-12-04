@@ -18,6 +18,9 @@
     downloadAppDataFile,
     loadOrCreateAppData,
     updateAppDataFile,
+    normalizeBusinessProfile,
+    hasBusinessDetails,
+    mergeBusinessProfiles,
     createSyncQueue,
     withAutoRefresh,
     createDebouncedSync,
@@ -25,6 +28,7 @@
 
   const SESSION_STORAGE_KEY = 'godown_byod_session_v1';
   const USER_PROFILE_KEY = 'gh_user_profile';
+  const BIZ_PROFILE_PREFIX = 'gh_business_profile_v1_';
   const PROFILE_PROMPTED_PREFIX = 'gh_profile_prompted_v1_';
   const ADMIN_EMAIL = 'pawansaini0064@gmail.com';
   const CACHE_PREFIX = 'godown_byod_cache_v1_';
@@ -568,10 +572,37 @@
     }
   }
 
+  function bizProfileStorageKey(email) {
+    const clean = String(email || '').trim().toLowerCase();
+    return `${BIZ_PROFILE_PREFIX}${clean || 'default'}`;
+  }
+
+  function loadStoredBusinessProfile(email) {
+    try {
+      const key = bizProfileStorageKey(email);
+      const raw = localStorage.getItem(key) || localStorage.getItem(`${BIZ_PROFILE_PREFIX}default`);
+      return raw ? normalizeBusinessProfile(JSON.parse(raw)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveStoredBusinessProfile(bp) {
+    const normalized = normalizeBusinessProfile(bp);
+    if (!normalized) return;
+    try {
+      if (normalized.email) {
+        localStorage.setItem(bizProfileStorageKey(normalized.email), JSON.stringify(normalized));
+      }
+      localStorage.setItem(`${BIZ_PROFILE_PREFIX}default`, JSON.stringify(normalized));
+    } catch {}
+  }
+
   function saveLocalCache(user, nextState) {
     if (!user) return;
     try {
-      localStorage.setItem(cacheKeyForUser(user), JSON.stringify(nextState));
+      const payload = buildDriveSnapshot(nextState);
+      localStorage.setItem(cacheKeyForUser(user), JSON.stringify(payload));
     } catch {}
   }
 
@@ -579,7 +610,12 @@
     if (!user) return null;
     try {
       const raw = localStorage.getItem(cacheKeyForUser(user));
-      return raw ? normalizeState(JSON.parse(raw)) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const normalized = normalizeState(parsed);
+      const bp = normalizeBusinessProfile(parsed?.businessProfile);
+      if (bp) normalized.businessProfile = bp;
+      return normalized;
     } catch {
       return null;
     }
@@ -601,17 +637,57 @@
     }
   }
 
-  function mergeUserProfile(base, existing) {
+  function extractCurrentBusinessProfile(user = currentUser) {
+    const email = user?.email || loadUserProfile()?.email || '';
+    const storedBp = loadStoredBusinessProfile(email);
+    const userBp = normalizeBusinessProfile({
+      ownerName: user?.name || '',
+      email,
+      shopName: user?.shopName || '',
+      phone: user?.phone || '',
+      city: user?.city || '',
+      businessType: user?.businessType || '',
+      updatedAt: user?.profileUpdatedAt || user?.updatedAt || '',
+    });
+    const stateBp = normalizeBusinessProfile(state?.businessProfile);
+    return mergeBusinessProfiles(mergeBusinessProfiles(userBp, stateBp), storedBp);
+  }
+
+  function buildDriveSnapshot(nextState = state) {
+    const normalized = normalizeState(nextState);
+    const bp = extractCurrentBusinessProfile(currentUser);
+    if (bp) {
+      normalized.businessProfile = bp;
+    }
+    return normalized;
+  }
+
+  function mergeUserProfile(base, existing, options = {}) {
     const prev = existing || loadUserProfile() || {};
+    const email = String(base?.email || prev.email || '').trim();
+    const storedBp = options.skipStorage ? null : loadStoredBusinessProfile(email);
+    const pickNonEmpty = (...vals) => {
+      for (const v of vals) {
+        const s = String(v ?? '').trim();
+        if (s) return s;
+      }
+      return '';
+    };
+
+    const baseBp = normalizeBusinessProfile(base);
+    const prevBp = normalizeBusinessProfile(prev);
+    const mergedBp = mergeBusinessProfiles(mergeBusinessProfiles(prevBp, storedBp), baseBp);
+
     const merged = {
-      sub: base?.sub || prev.sub || '',
-      name: base?.name || prev.name || 'User',
-      email: base?.email || prev.email || '',
-      picture: base?.picture || prev.picture || '',
-      shopName: base?.shopName !== undefined ? base.shopName : prev.shopName || '',
-      phone: base?.phone !== undefined ? base.phone : prev.phone || '',
-      city: base?.city !== undefined ? base.city : prev.city || '',
-      businessType: base?.businessType !== undefined ? base.businessType : prev.businessType || 'Wholesaler',
+      sub: pickNonEmpty(base?.sub, prev.sub),
+      name: pickNonEmpty(mergedBp?.ownerName, base?.name, prev.name) || 'User',
+      email,
+      picture: pickNonEmpty(base?.picture, prev.picture),
+      shopName: mergedBp?.shopName || '',
+      phone: mergedBp?.phone || '',
+      city: mergedBp?.city || '',
+      businessType: mergedBp?.businessType || 'Wholesaler',
+      profileUpdatedAt: mergedBp?.updatedAt || base?.profileUpdatedAt || prev.profileUpdatedAt || '',
     };
     return merged;
   }
@@ -620,6 +696,9 @@
     if (!profile) return;
     try {
       localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
+      if (hasBusinessDetails(profile) || profile.profileUpdatedAt) {
+        saveStoredBusinessProfile(profile);
+      }
     } catch {}
   }
 
@@ -886,8 +965,38 @@
     syncQueue.enqueue(snapshot).catch(() => {});
   }, 2000);
 
+  function applyMergedBusinessProfile(remoteBp, targetProfile = currentUser) {
+    const localBp = extractCurrentBusinessProfile(targetProfile);
+    const mergedBp = mergeBusinessProfiles(localBp, remoteBp);
+    if (!mergedBp) {
+      return { mergedBp: null, shouldPushLocalProfileToDrive: false, shouldSyncBackend: false };
+    }
+
+    if (currentUser) {
+      currentUser = {
+        ...currentUser,
+        name: mergedBp.ownerName || currentUser.name || 'User',
+        email: mergedBp.email || currentUser.email || '',
+        shopName: mergedBp.shopName || '',
+        phone: mergedBp.phone || '',
+        city: mergedBp.city || '',
+        businessType: mergedBp.businessType || currentUser.businessType || 'Wholesaler',
+        profileUpdatedAt: mergedBp.updatedAt || currentUser.profileUpdatedAt || '',
+      };
+      saveSession();
+      renderUserProfile(currentUser);
+    } else {
+      saveStoredBusinessProfile(mergedBp);
+    }
+
+    state = { ...normalizeState(state), businessProfile: mergedBp };
+    const shouldPushLocalProfileToDrive = hasBusinessDetails(localBp) && !hasBusinessDetails(remoteBp);
+    const shouldSyncBackend = hasBusinessDetails(remoteBp) && !hasBusinessDetails(localBp);
+    return { mergedBp, shouldPushLocalProfileToDrive, shouldSyncBackend };
+  }
+
   function commitStateMutation(nextState) {
-    state = normalizeState(nextState);
+    state = buildDriveSnapshot(nextState);
     saveLocalCache(currentUser, state);
     markPendingSync(true);
     renderAll();
@@ -906,7 +1015,7 @@
       if (!accessToken) return;
 
       if (hasPendingSync()) {
-        await syncQueue.enqueue(state);
+        await syncQueue.enqueue(buildDriveSnapshot(state));
         return;
       }
 
@@ -924,10 +1033,22 @@
           localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
         } catch {}
         state = normalizeState(remoteData);
+        const { shouldPushLocalProfileToDrive, shouldSyncBackend } = applyMergedBusinessProfile(
+          remoteData?.businessProfile,
+          currentUser
+        );
         saveLocalCache(currentUser, state);
         saveSession();
         renderAll();
-        updateDriveStatus('synced');
+        if (shouldSyncBackend && currentUser) {
+          syncCustomerToBackend(currentUser);
+        }
+        if (shouldPushLocalProfileToDrive) {
+          markPendingSync(true);
+          debouncedAutoSync.trigger(buildDriveSnapshot(state));
+        } else {
+          updateDriveStatus('synced');
+        }
       }
     } catch (err) {
       if (err instanceof DriveAuthError && err.revoked) {
@@ -978,9 +1099,11 @@
 
     const bizEl = $('acctUserBusinessMeta');
     if (bizEl) {
-      const parts = [user?.shopName, user?.phone].filter(Boolean);
+      const parts = [user?.shopName, user?.phone]
+        .map((v) => String(v || '').trim())
+        .filter(Boolean);
       if (parts.length) {
-        bizEl.textContent = `🏪 ${parts.join(' · ')}`;
+        bizEl.textContent = `🏪 ${parts.join(' • ')}`;
         bizEl.classList.remove('hidden');
       } else {
         bizEl.classList.add('hidden');
@@ -1111,22 +1234,36 @@
     driveModifiedTime = driveRes.modifiedTime;
 
     if (cached && hasPendingSync()) {
-      // Flush offline edits made before reload
+      // Flush offline edits made before reload while preserving businessProfile
       state = cached;
-      enterAppShell(profile);
-      syncQueue.enqueue(state).catch(() => {});
+      applyMergedBusinessProfile(driveRes.data?.businessProfile, currentUser || profile);
+      enterAppShell(currentUser || profile);
+      syncQueue.enqueue(buildDriveSnapshot(state)).catch(() => {});
       return;
     }
 
     state = normalizeState(driveRes.data);
+    const { shouldPushLocalProfileToDrive, shouldSyncBackend } = applyMergedBusinessProfile(
+      driveRes.data?.businessProfile,
+      currentUser || profile
+    );
     lastSyncAt = Date.now();
     try {
       localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
     } catch {}
-    saveLocalCache(profile, state);
+    saveLocalCache(currentUser || profile, state);
     saveSession();
-    enterAppShell(profile);
-    updateDriveStatus('synced');
+    enterAppShell(currentUser || profile);
+    if (shouldSyncBackend && currentUser) {
+      syncCustomerToBackend(currentUser);
+    }
+    if (shouldPushLocalProfileToDrive) {
+      markPendingSync(true);
+      updateDriveStatus('syncing');
+      syncQueue.enqueue(buildDriveSnapshot(state)).catch(() => {});
+    } else {
+      updateDriveStatus('synced');
+    }
   }
 
   async function completeGoogleLogin(tokenResponse) {
@@ -1661,16 +1798,21 @@
   function openBusinessProfileModal(isFirstTime = false) {
     closeMoreSheet();
     closeAccountSheet();
-    const u = currentUser || {};
+    const bp = extractCurrentBusinessProfile(currentUser);
+    const u = mergeUserProfile(bp || {}, currentUser || {});
     $('bpModalTitle').textContent = isFirstTime
       ? '🏪 Complete Your Business Profile'
       : '🏪 My Business Profile';
-    $('bpOwnerName').value = u.name || '';
-    $('bpEmail').value = u.email || '';
-    $('bpShopName').value = u.shopName || '';
-    $('bpPhone').value = u.phone || '';
-    $('bpCity').value = u.city || '';
-    $('bpBusinessType').value = u.businessType || 'Wholesaler';
+    $('bpOwnerName').value = u.name && u.name !== 'User' ? u.name : bp?.ownerName || '';
+    $('bpEmail').value = u.email || bp?.email || '';
+    $('bpShopName').value = u.shopName || bp?.shopName || '';
+    $('bpPhone').value = u.phone || bp?.phone || '';
+    $('bpCity').value = u.city || bp?.city || '';
+    const savedType = u.businessType || bp?.businessType || 'Wholesaler';
+    const typeSelect = $('bpBusinessType');
+    typeSelect.value = [...typeSelect.options].some((o) => o.value === savedType)
+      ? savedType
+      : 'Wholesaler';
     openModal('businessProfileModal');
   }
 
@@ -2706,7 +2848,7 @@
         const img = new Image();
         img.onerror = () => resolve({ dataUrl: String(reader.result), mimeType: file.type || 'image/jpeg' });
         img.onload = () => {
-          const maxDim = 1600;
+          const maxDim = 1280;
           let { width, height } = img;
           if (width > maxDim || height > maxDim) {
             const scale = Math.min(maxDim / width, maxDim / height);
@@ -2717,8 +2859,10 @@
           canvas.width = width;
           canvas.height = height;
           const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
           ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
           resolve({ dataUrl, mimeType: 'image/jpeg' });
         };
         img.src = String(reader.result);
@@ -2775,7 +2919,7 @@
     $('scanError').classList.add('hidden');
     $('scanResultsSection').classList.add('hidden');
     $('scanImagePreviewWrap').classList.remove('hidden');
-    $('scanStatusText').textContent = '🔄 AI bill padh raha hai (Gemini 3.5 Flash-Lite)...';
+    $('scanStatusText').textContent = '🔄 Photo compress karke AI se bill padha ja raha hai...';
 
     try {
       const { dataUrl, mimeType } = await readFileAsCompressedDataUrl(file);
@@ -3086,7 +3230,7 @@
       }
       showToast('🔄 Google Drive se sync check ho raha hai...');
       if (hasPendingSync()) {
-        syncQueue.enqueue(state).catch(() => {});
+        syncQueue.enqueue(buildDriveSnapshot(state)).catch(() => {});
       } else {
         syncFromDriveIfChanged();
       }
@@ -3168,22 +3312,59 @@
     // Business Profile form submit
     $('businessProfileForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const updated = mergeUserProfile(
-        {
-          name: $('bpOwnerName').value.trim(),
-          shopName: $('bpShopName').value.trim(),
-          phone: $('bpPhone').value.trim(),
-          city: $('bpCity').value.trim(),
-          businessType: $('bpBusinessType').value,
-        },
-        currentUser
-      );
-      currentUser = updated;
+      const savedAt = new Date().toISOString();
+      const ownerName = $('bpOwnerName').value.trim();
+      const shopName = $('bpShopName').value.trim();
+      const phone = $('bpPhone').value.trim();
+      const city = $('bpCity').value.trim();
+      const businessType = $('bpBusinessType').value || 'Wholesaler';
+      const email = currentUser?.email || $('bpEmail').value.trim();
+
+      const bpRecord = {
+        ownerName: ownerName || currentUser?.name || 'User',
+        email,
+        shopName,
+        phone,
+        city,
+        businessType,
+        updatedAt: savedAt,
+      };
+
+      currentUser = {
+        ...(currentUser || {}),
+        name: bpRecord.ownerName,
+        email,
+        shopName,
+        phone,
+        city,
+        businessType,
+        profileUpdatedAt: savedAt,
+      };
+
+      saveStoredBusinessProfile(bpRecord);
+      state = { ...normalizeState(state), businessProfile: bpRecord };
       saveSession();
+      saveLocalCache(currentUser, state);
+      markPendingSync(true);
       renderUserProfile(currentUser);
       closeModal('businessProfileModal');
-      showToast('✓ Business profile save ho gayi!');
-      await syncCustomerToBackend(currentUser);
+      showToast('✓ Business profile save ho gayi aur Google Drive par sync ho rahi hai!');
+
+      syncCustomerToBackend(currentUser);
+
+      if (navigator.onLine) {
+        debouncedAutoSync.cancel();
+        updateDriveStatus('syncing');
+        if (driveFileId) {
+          syncQueue.enqueue(buildDriveSnapshot(state)).catch(() => {});
+        } else {
+          ensureFreshToken()
+            .then(() => initializeDriveAfterAuth(currentUser))
+            .catch(() => {});
+        }
+      } else {
+        updateDriveStatus('offline');
+      }
     });
 
     // Customer Support ticket submit
@@ -3412,7 +3593,7 @@
       closeMoreSheet();
       downloadFile(
         `godown-backup-${todayStr()}.json`,
-        JSON.stringify(state, null, 2),
+        JSON.stringify(buildDriveSnapshot(state), null, 2),
         'application/json'
       );
       showToast('Backup file phone mein save ho gayi!');
@@ -3429,6 +3610,9 @@
         const text = await file.text();
         const parsed = JSON.parse(text);
         const nextState = sanitizeImportPayload(parsed);
+        if (parsed?.businessProfile) {
+          applyMergedBusinessProfile(parsed.businessProfile, currentUser);
+        }
         commitStateMutation(nextState);
         showToast('Backup restore ho gaya aur Google Drive mein sync ho raha hai!');
       } catch (err) {
@@ -3712,7 +3896,7 @@
     if (hasPendingSync()) {
       updateDriveStatus('syncing');
       debouncedAutoSync.flushNow();
-      syncQueue.enqueue(state).catch(() => {});
+      syncQueue.enqueue(buildDriveSnapshot(state)).catch(() => {});
     } else {
       syncFromDriveIfChanged();
     }
