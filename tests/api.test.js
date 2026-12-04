@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer, computeInvoiceNetRates } = require('../server');
+const { createServer, computeInvoiceNetRates, normalizeUnit, VALID_UNITS } = require('../server');
 const InventoryCore = require('../public/inventory-core');
 const DriveSync = require('../public/drive-sync');
 
@@ -393,7 +393,7 @@ test('/api/scan-bill extracts items via Gemini 3.5 Flash-Lite and normalizes uni
     assert.equal(data.billNumber, '408');
     assert.equal(data.items.length, 2);
     assert.equal(data.items[0].unit, 'Bag');
-    assert.equal(data.items[1].unit, 'Litre');
+    assert.equal(data.items[1].unit, 'Ltr');
     assert.equal(data.items[1].purchaseRate, 145);
   } finally {
     await ctx.close();
@@ -837,7 +837,122 @@ test('computeInvoiceNetRates handles net-rate, discount-only, tax-inclusive, and
     assert.ok(html.includes('id="scanAppCalculatedTotal"'));
     assert.ok(html.includes('id="scanBillGrandTotal"'));
     assert.ok(html.includes('id="scanMatchStatusBadge"'));
+    assert.ok(html.includes('id="ledgerDateSheet"'));
+    assert.ok(html.includes('Show Hisaab for'));
+    assert.ok(html.includes('id="homeQuickSearch"'));
+    assert.ok(html.includes('id="txnItemSearch"'));
+    assert.ok(html.includes('id="reportSearch"'));
   } finally {
     await ctx.close();
   }
+});
+
+test('Unit mapping (CASE -> Case), loose Pcs stock tracking, customCategories sync, and smartAlphabetSearch work properly', async () => {
+  // 1. Exact unit order and strict mapping
+  const expectedOrder = ['Case', 'Box', 'Bora', 'Bag', 'Pcs', 'Packet', 'Kg', 'Ltr', 'Jar', 'Tin'];
+  assert.deepEqual(VALID_UNITS, expectedOrder);
+  assert.deepEqual(InventoryCore.VALID_UNITS, expectedOrder);
+
+  assert.equal(normalizeUnit('CASE'), 'Case');
+  assert.equal(normalizeUnit('cases'), 'Case');
+  assert.equal(normalizeUnit('CS'), 'Case');
+  assert.equal(normalizeUnit('BOX'), 'Box');
+  assert.equal(normalizeUnit('BORA'), 'Bora');
+  assert.equal(normalizeUnit('BAG'), 'Bag');
+  assert.equal(normalizeUnit('PKT'), 'Packet');
+  assert.equal(normalizeUnit('PACKET'), 'Packet');
+  assert.equal(normalizeUnit('KG'), 'Kg');
+  assert.equal(normalizeUnit('LTR'), 'Ltr');
+  assert.equal(normalizeUnit('L'), 'Ltr');
+  assert.equal(normalizeUnit('JAR'), 'Jar');
+  assert.equal(normalizeUnit('TIN'), 'Tin');
+  assert.equal(normalizeUnit('PCS'), 'Pcs');
+  assert.equal(normalizeUnit('PC'), 'Pcs');
+  assert.equal(normalizeUnit('NAG'), 'Pcs');
+
+  // 2. Bulk unit + packing size (1 Case = 24 Pcs) + loose Pcs transactions & undo
+  let s = { items: [], transactions: [], customCategories: ['Tobacco Item'] };
+  const addedPacked = InventoryCore.addItemToState(s, {
+    name: 'Cold Drink Case',
+    unit: 'Case',
+    piecesPerUnit: 24,
+    openingStock: 2,
+    buyPrice: 480,
+    sellPrice: 540,
+    category: 'Cold Drinks & Beverages',
+  });
+  s = addedPacked.state;
+  assert.equal(InventoryCore.formatStockDisplay(addedPacked.item), '2 Case');
+
+  const addLoose = InventoryCore.recordTransactionInState(s, {
+    itemId: addedPacked.item.id,
+    type: 'IN',
+    qty: 1,
+    loosePcs: 10,
+    rate: 480,
+  });
+  s = addLoose.state;
+  assert.equal(InventoryCore.formatStockDisplay(addLoose.item), '3 Case, 10 Pcs');
+
+  // Adding 14 more loose Pcs overflows to 4 Case
+  const addMoreLoose = InventoryCore.recordTransactionInState(s, {
+    itemId: addedPacked.item.id,
+    type: 'IN',
+    qty: 0,
+    loosePcs: 14,
+    rate: 480,
+  });
+  s = addMoreLoose.state;
+  assert.equal(InventoryCore.formatStockDisplay(addMoreLoose.item), '4 Case');
+
+  // Undo 14 Pcs -> back to 3 Case, 10 Pcs
+  const undone = InventoryCore.deleteTransactionFromState(s, addMoreLoose.transaction.id);
+  s = undone.state;
+  assert.equal(InventoryCore.formatStockDisplay(undone.item), '3 Case, 10 Pcs');
+
+  // 3. Bulk unit WITHOUT piecesPerUnit tracks looseStock independently
+  const addedUnpacked = InventoryCore.addItemToState(s, {
+    name: 'Chana Bora',
+    unit: 'Bora',
+    openingStock: 3,
+    openingLoosePcs: 5,
+  });
+  s = addedUnpacked.state;
+  assert.equal(InventoryCore.formatStockDisplay(addedUnpacked.item), '3 Bora, 5 Pcs');
+
+  // 4. Smart Alphabet Search: startsWith A->Z first, then contains A->Z
+  const catalog = [
+    { name: 'Tata Tea' },
+    { name: 'Amul Butter' },
+    { name: 'Masala Chai' },
+    { name: 'Atta 10kg' },
+    { name: 'Butter Bite' },
+  ];
+  const searchedA = InventoryCore.smartAlphabetSearch(catalog, 'a', (x) => x.name, (x) => x.name, 'asc');
+  assert.deepEqual(
+    searchedA.map((x) => x.name),
+    ['Amul Butter', 'Atta 10kg', 'Masala Chai', 'Tata Tea']
+  );
+
+  // 5. DriveSync preserves customCategories array
+  let uploaded = null;
+  const fakeDriveFetch = async (url, opts = {}) => {
+    if (url.includes('uploadType=media')) {
+      uploaded = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ id: 'f1', modifiedTime: '2026-12-05T03:00:00Z' }), { status: 200 });
+    }
+    if (url.includes('alt=media')) {
+      return new Response(JSON.stringify(uploaded), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  await DriveSync.updateAppDataFile(
+    'tok',
+    'f1',
+    { items: [], transactions: [], customCategories: ['Tobacco Item', 'Dairy'] },
+    fakeDriveFetch
+  );
+  assert.deepEqual(uploaded.customCategories, ['Tobacco Item', 'Dairy']);
+  const dl = await DriveSync.downloadAppDataFile('tok', 'f1', fakeDriveFetch);
+  assert.deepEqual(dl.customCategories, ['Tobacco Item', 'Dairy']);
 });

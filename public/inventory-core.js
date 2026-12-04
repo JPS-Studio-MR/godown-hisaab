@@ -12,8 +12,102 @@
     }
   }
 
+  const VALID_UNITS = ['Case', 'Box', 'Bora', 'Bag', 'Pcs', 'Packet', 'Kg', 'Ltr', 'Jar', 'Tin'];
+  const BULK_PACK_UNITS = ['Case', 'Box', 'Bora', 'Bag'];
+
+  function isBulkUnit(unit) {
+    return BULK_PACK_UNITS.includes(String(unit || '').trim());
+  }
+
+  function normalizeUnit(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (!val) return 'Pcs';
+    if (val === 'cs' || /\b(case|cases|cs)\b/.test(val)) return 'Case';
+    if (val.includes('box') || val.includes('peti') || val.includes('ctn') || val.includes('carton')) return 'Box';
+    if (val.includes('bora') || val.includes('sack')) return 'Bora';
+    if (val.includes('bag')) return 'Bag';
+    if (val.includes('pkt') || val.includes('packet') || val.includes('pack')) return 'Packet';
+    if (val.includes('kg') || val.includes('kilo')) return 'Kg';
+    if (val === 'l' || /\bltr\b|\blitre\b|\bl\b/.test(val) || val.includes('ltr') || val.includes('lit')) return 'Ltr';
+    if (val.includes('jar')) return 'Jar';
+    if (val.includes('tin')) return 'Tin';
+    if (/\b(pcs|pc|nag|piece|pieces)\b/.test(val)) return 'Pcs';
+    const exact = VALID_UNITS.find((u) => u.toLowerCase() === val);
+    return exact || 'Pcs';
+  }
+
+  function normalizeCategoriesList(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      const clean = String(item || '').trim();
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(clean);
+    }
+    return out;
+  }
+
+  function smartAlphabetSearch(list, query, getPrimaryText, getSearchHaystack, sortDir = 'asc') {
+    const q = String(query || '').trim().toLowerCase();
+    const cmp = (a, b) => {
+      const primaryA = String(getPrimaryText(a) || '');
+      const primaryB = String(getPrimaryText(b) || '');
+      const res = primaryA.localeCompare(primaryB, undefined, { sensitivity: 'base' });
+      return sortDir === 'desc' ? -res : res;
+    };
+    if (!q) {
+      return list.slice().sort(cmp);
+    }
+    const starts = [];
+    const contains = [];
+    for (const item of list) {
+      const primary = String(getPrimaryText(item) || '').toLowerCase();
+      const hay = String(getSearchHaystack ? getSearchHaystack(item) : primary).toLowerCase();
+      if (primary.startsWith(q)) {
+        starts.push(item);
+      } else if (hay.includes(q)) {
+        contains.push(item);
+      }
+    }
+    starts.sort(cmp);
+    contains.sort(cmp);
+    return [...starts, ...contains];
+  }
+
   function roundQty(value) {
-    return Math.round((Number(value) + Number.EPSILON) * 1000) / 1000;
+    return Math.round((Number(value) + Number.EPSILON) * 1000000) / 1000000;
+  }
+
+  function roundDisplayQty(value) {
+    return Math.round((Number(value || 0) + Number.EPSILON) * 1000) / 1000;
+  }
+
+  function formatStockDisplay(itemOrStock, unitArg, piecesPerUnitArg, looseStockArg) {
+    const isObj = itemOrStock && typeof itemOrStock === 'object';
+    const stock = Number(isObj ? itemOrStock.stock || 0 : itemOrStock || 0);
+    const unit = String(isObj ? itemOrStock.unit || 'Pcs' : unitArg || 'Pcs');
+    const pack = Number(isObj ? itemOrStock.piecesPerUnit || 0 : piecesPerUnitArg || 0);
+    const loose = Number(isObj ? itemOrStock.looseStock || 0 : looseStockArg || 0);
+
+    if (isBulkUnit(unit) && pack >= 1) {
+      const totalPcs = Math.max(0, Math.round(stock * pack + loose));
+      const wholeBulk = Math.floor(totalPcs / pack);
+      const remPcs = totalPcs % pack;
+      if (remPcs > 0) {
+        return `${wholeBulk.toLocaleString('en-IN')} ${unit}, ${remPcs.toLocaleString('en-IN')} Pcs`;
+      }
+      return `${wholeBulk.toLocaleString('en-IN')} ${unit}`;
+    }
+
+    if (isBulkUnit(unit) && loose > 0) {
+      return `${roundDisplayQty(stock).toLocaleString('en-IN')} ${unit}, ${Math.round(loose).toLocaleString('en-IN')} Pcs`;
+    }
+
+    return `${roundDisplayQty(stock).toLocaleString('en-IN')} ${unit}`;
   }
 
   function roundMoney(value) {
@@ -35,11 +129,16 @@
   }
 
   function normalizeState(raw) {
-    return {
+    const out = {
       items: Array.isArray(raw?.items) ? raw.items : [],
       transactions: Array.isArray(raw?.transactions) ? raw.transactions : [],
+      customCategories: normalizeCategoriesList(raw?.customCategories),
       updatedAt: raw?.updatedAt || new Date().toISOString(),
     };
+    if (raw?.businessProfile && typeof raw.businessProfile === 'object') {
+      out.businessProfile = raw.businessProfile;
+    }
+    return out;
   }
 
   function addItemToState(rawState, payload) {
@@ -49,8 +148,18 @@
       throw new AppError('Item ka naam dalna zaroori hai (Item name is required).');
     }
 
-    const openingStock = roundQty(payload?.openingStock ?? 0);
-    if (!Number.isFinite(openingStock) || openingStock < 0) {
+    const unit = String(payload?.unit || 'Pcs').trim() || 'Pcs';
+    const piecesPerUnit =
+      isBulkUnit(unit) && Number(payload?.piecesPerUnit) >= 1
+        ? Math.round(Number(payload.piecesPerUnit))
+        : 0;
+    const openingMain = roundQty(payload?.openingStock ?? 0);
+    const openingLoose =
+      isBulkUnit(unit) && Number(payload?.openingLoosePcs) > 0
+        ? Math.round(Number(payload.openingLoosePcs))
+        : 0;
+
+    if (!Number.isFinite(openingMain) || openingMain < 0) {
       throw new AppError('Opening stock 0 ya usse zyada hona chahiye.');
     }
 
@@ -72,15 +181,24 @@
       throw new AppError(`"${name}" naam ka item pehle se maujood hai.`);
     }
 
+    const initialStock =
+      piecesPerUnit > 0 && openingLoose > 0
+        ? roundQty(openingMain + openingLoose / piecesPerUnit)
+        : openingMain;
+    const initialLooseStock = piecesPerUnit === 0 ? openingLoose : 0;
+
     const now = new Date().toISOString();
+    const category = String(payload?.category || 'General').trim() || 'General';
     const item = {
       id: createId('itm'),
       name,
       sku: String(payload?.sku || '').trim(),
-      category: String(payload?.category || 'General').trim() || 'General',
-      unit: String(payload?.unit || 'Pcs').trim() || 'Pcs',
+      category,
+      unit,
+      piecesPerUnit,
+      looseStock: initialLooseStock,
       location: String(payload?.location || 'Main Godown').trim() || 'Main Godown',
-      stock: openingStock,
+      stock: initialStock,
       minStock,
       buyPrice,
       sellPrice,
@@ -90,7 +208,7 @@
 
     let openingTxn = null;
     const nextTransactions = state.transactions.slice();
-    if (openingStock > 0) {
+    if (initialStock > 0 || initialLooseStock > 0) {
       openingTxn = {
         id: createId('txn'),
         itemId: item.id,
@@ -98,11 +216,15 @@
         unit: item.unit,
         type: 'IN',
         reason: 'OPENING',
-        qty: openingStock,
+        qty: initialStock,
+        mainQty: openingMain,
+        loosePcs: openingLoose,
         rate: buyPrice,
-        total: roundMoney(openingStock * buyPrice),
+        total: roundMoney(initialStock * buyPrice),
         beforeStock: 0,
-        afterStock: openingStock,
+        afterStock: initialStock,
+        beforeLooseStock: 0,
+        afterLooseStock: initialLooseStock,
         party: 'Opening Balance',
         note: 'Shuruati Godown Stock (Opening Stock)',
         date: todayDateStr(),
@@ -111,12 +233,15 @@
       nextTransactions.unshift(openingTxn);
     }
 
+    const nextState = {
+      ...state,
+      items: [...state.items, item],
+      transactions: nextTransactions,
+      updatedAt: now,
+    };
+
     return {
-      state: {
-        items: [...state.items, item],
-        transactions: nextTransactions,
-        updatedAt: now,
-      },
+      state: nextState,
       item,
       transaction: openingTxn,
     };
@@ -156,6 +281,24 @@
       throw new AppError('Rate/Price invalid hai.');
     }
 
+    const nextUnit =
+      payload?.unit !== undefined ? String(payload.unit).trim() || 'Pcs' : existing.unit;
+    const nextPack =
+      payload?.piecesPerUnit !== undefined
+        ? isBulkUnit(nextUnit) && Number(payload.piecesPerUnit) >= 1
+          ? Math.round(Number(payload.piecesPerUnit))
+          : 0
+        : isBulkUnit(nextUnit)
+        ? Number(existing.piecesPerUnit || 0)
+        : 0;
+
+    let nextStock = Number(existing.stock || 0);
+    let nextLooseStock = isBulkUnit(nextUnit) ? Math.max(0, Math.round(Number(existing.looseStock || 0))) : 0;
+    if (nextPack > 0 && nextLooseStock > 0) {
+      nextStock = roundQty(nextStock + nextLooseStock / nextPack);
+      nextLooseStock = 0;
+    }
+
     const now = new Date().toISOString();
     const updated = {
       ...existing,
@@ -165,10 +308,10 @@
         payload?.category !== undefined
           ? String(payload.category).trim() || 'General'
           : existing.category,
-      unit:
-        payload?.unit !== undefined
-          ? String(payload.unit).trim() || 'Pcs'
-          : existing.unit,
+      unit: nextUnit,
+      piecesPerUnit: nextPack,
+      stock: nextStock,
+      looseStock: nextLooseStock,
       location:
         payload?.location !== undefined
           ? String(payload.location).trim() || 'Main Godown'
@@ -187,6 +330,7 @@
 
     return {
       state: {
+        ...state,
         items: nextItems,
         transactions: nextTransactions,
         updatedAt: now,
@@ -204,6 +348,7 @@
 
     return {
       state: {
+        ...state,
         items: state.items.filter((it) => it.id !== id),
         transactions: state.transactions.filter((t) => t.itemId !== id),
         updatedAt: new Date().toISOString(),
@@ -220,10 +365,12 @@
       throw new AppError('Transaction type "IN" (Maal Aaya) ya "OUT" (Maal Bika) hona chahiye.');
     }
 
-    const qty = roundQty(payload?.qty);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      throw new AppError('Quantity 0 se zyada honi chahiye.');
+    const rawQty = Number(payload?.qty || 0);
+    const rawLoose = Math.round(Number(payload?.loosePcs || 0));
+    if (!Number.isFinite(rawQty) || rawQty < 0 || !Number.isFinite(rawLoose) || rawLoose < 0) {
+      throw new AppError('Quantity invalid hai.');
     }
+    const mainQty = roundQty(rawQty);
 
     const idx = state.items.findIndex((it) => it.id === itemId);
     if (idx === -1) {
@@ -231,15 +378,50 @@
     }
 
     const item = state.items[idx];
-    const beforeStock = roundQty(item.stock);
-    if (type === 'OUT' && qty > beforeStock) {
-      throw new AppError(
-        `Godown mein "${item.name}" sirf ${beforeStock} ${item.unit} bacha hai — ${qty} ${item.unit} nahi bech sakte!`
-      );
+    const pack = isBulkUnit(item.unit) ? Math.max(0, Number(item.piecesPerUnit || 0)) : 0;
+    const loosePcs = isBulkUnit(item.unit) ? rawLoose : 0;
+
+    if (mainQty <= 0 && loosePcs <= 0) {
+      throw new AppError('Quantity 0 se zyada honi chahiye.');
     }
 
-    const afterStock =
-      type === 'IN' ? roundQty(beforeStock + qty) : roundQty(beforeStock - qty);
+    const beforeStock = roundQty(item.stock);
+    const beforeLoose = Math.max(0, Math.round(Number(item.looseStock || 0)));
+
+    let effectiveQty = mainQty;
+    let afterStock;
+    let afterLooseStock = beforeLoose;
+
+    if (pack >= 1 && (loosePcs > 0 || beforeLoose > 0)) {
+      const beforeTotalPcs = Math.round(beforeStock * pack + beforeLoose);
+      const deltaPcs = Math.round(mainQty * pack + loosePcs);
+      if (type === 'OUT' && deltaPcs > beforeTotalPcs) {
+        throw new AppError(
+          `Godown mein "${item.name}" sirf ${formatStockDisplay(item)} bacha hai — itna stock nahi nikal sakte!`
+        );
+      }
+      const afterTotalPcs = type === 'IN' ? beforeTotalPcs + deltaPcs : beforeTotalPcs - deltaPcs;
+      effectiveQty = roundQty(deltaPcs / pack);
+      afterStock = roundQty(afterTotalPcs / pack);
+      afterLooseStock = 0;
+    } else if (loosePcs > 0) {
+      if (type === 'OUT' && (mainQty > beforeStock || loosePcs > beforeLoose)) {
+        throw new AppError(
+          `Godown mein "${item.name}" sirf ${formatStockDisplay(item)} bacha hai!`
+        );
+      }
+      afterStock =
+        type === 'IN' ? roundQty(beforeStock + mainQty) : roundQty(beforeStock - mainQty);
+      afterLooseStock = type === 'IN' ? beforeLoose + loosePcs : beforeLoose - loosePcs;
+    } else {
+      if (type === 'OUT' && mainQty > beforeStock + 1e-6) {
+        throw new AppError(
+          `Godown mein "${item.name}" sirf ${roundDisplayQty(beforeStock)} ${item.unit} bacha hai — ${roundDisplayQty(mainQty)} ${item.unit} nahi bech sakte!`
+        );
+      }
+      afterStock =
+        type === 'IN' ? roundQty(beforeStock + mainQty) : roundQty(Math.max(0, beforeStock - mainQty));
+    }
 
     const defaultRate = type === 'IN' ? item.buyPrice : item.sellPrice;
     const rate =
@@ -262,11 +444,15 @@
       unit: item.unit,
       type,
       reason: type === 'IN' ? 'PURCHASE' : 'SALE',
-      qty,
+      qty: effectiveQty,
+      mainQty,
+      loosePcs,
       rate,
-      total: roundMoney(qty * rate),
+      total: roundMoney(effectiveQty * rate),
       beforeStock,
       afterStock,
+      beforeLooseStock: beforeLoose,
+      afterLooseStock,
       party: String(payload?.party || '').trim(),
       note: String(payload?.note || '').trim(),
       date,
@@ -276,6 +462,7 @@
     const updatedItem = {
       ...item,
       stock: afterStock,
+      looseStock: afterLooseStock,
       updatedAt: now,
     };
 
@@ -284,6 +471,7 @@
 
     return {
       state: {
+        ...state,
         items: nextItems,
         transactions: [txn, ...state.transactions],
         updatedAt: now,
@@ -308,20 +496,31 @@
 
     if (itemIdx !== -1) {
       const item = nextItems[itemIdx];
-      const reversedStock =
+      const pack = isBulkUnit(item.unit) ? Math.max(0, Number(item.piecesPerUnit || 0)) : 0;
+      const txnLoose = Math.round(Number(txn.loosePcs || 0));
+      const beforeLoose = Math.max(0, Math.round(Number(item.looseStock || 0)));
+
+      let reversedStock =
         txn.type === 'IN'
           ? roundQty(item.stock - txn.qty)
           : roundQty(item.stock + txn.qty);
+      let reversedLoose = beforeLoose;
 
-      if (reversedStock < 0) {
+      if (pack === 0 && txnLoose > 0) {
+        reversedLoose = txn.type === 'IN' ? beforeLoose - txnLoose : beforeLoose + txnLoose;
+      }
+
+      if (reversedStock < -1e-5 || reversedLoose < 0) {
         throw new AppError(
-          `Is "Maal Aaya" entry ko delete nahi kar sakte kyunki iska maal pehle hi bik chuka hai (current stock: ${item.stock} ${item.unit}).`
+          `Is "Maal Aaya" entry ko delete nahi kar sakte kyunki iska maal pehle hi bik chuka hai (current stock: ${formatStockDisplay(item)}).`
         );
       }
+      if (reversedStock < 0) reversedStock = 0;
 
       updatedItem = {
         ...item,
         stock: reversedStock,
+        looseStock: reversedLoose,
         updatedAt: now,
       };
       nextItems[itemIdx] = updatedItem;
@@ -332,6 +531,7 @@
 
     return {
       state: {
+        ...state,
         items: nextItems,
         transactions: nextTransactions,
         updatedAt: now,
@@ -354,6 +554,8 @@
         sku: String(it.sku || ''),
         category: String(it.category || 'General'),
         unit: String(it.unit || 'Pcs'),
+        piecesPerUnit: Number(it.piecesPerUnit || 0) >= 1 ? Math.round(Number(it.piecesPerUnit)) : 0,
+        looseStock: Math.max(0, Math.round(Number(it.looseStock || 0))),
         location: String(it.location || 'Main Godown'),
         stock: Math.max(0, roundQty(it.stock || 0)),
         minStock: Math.max(0, roundQty(it.minStock ?? 5)),
@@ -377,6 +579,7 @@
     return {
       items,
       transactions,
+      customCategories: normalizeCategoriesList(payload.customCategories),
       updatedAt: new Date().toISOString(),
     };
   }
@@ -572,7 +775,15 @@
 
   return {
     AppError,
+    VALID_UNITS,
+    BULK_PACK_UNITS,
+    isBulkUnit,
+    normalizeUnit,
+    normalizeCategoriesList,
+    smartAlphabetSearch,
     roundQty,
+    roundDisplayQty,
+    formatStockDisplay,
     roundMoney,
     todayDateStr,
     normalizeState,

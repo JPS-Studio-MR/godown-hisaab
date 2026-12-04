@@ -21,7 +21,7 @@ const GOOGLE_SCOPES = [
 ].join(' ');
 
 const ADMIN_EMAIL = 'pawansaini0064@gmail.com';
-const VALID_UNITS = ['Pcs', 'Kg', 'Bag', 'Bora', 'Box', 'Litre', 'Dozen', 'Packet', 'Meter'];
+const VALID_UNITS = ['Case', 'Box', 'Bora', 'Bag', 'Pcs', 'Packet', 'Kg', 'Ltr', 'Jar', 'Tin'];
 const VALID_CATEGORIES = [
   'Kirana / Grains',
   'Oil & Ghee',
@@ -129,14 +129,16 @@ function collectJsonBody(req, maxBytes = 15 * 1024 * 1024) {
 function normalizeUnit(raw) {
   const val = String(raw || '').trim().toLowerCase();
   if (!val) return 'Pcs';
-  if (val.includes('kg') || val.includes('kilo')) return 'Kg';
-  if (val.includes('ltr') || val.includes('lit')) return 'Litre';
+  if (val === 'cs' || /\b(case|cases|cs)\b/.test(val)) return 'Case';
   if (val.includes('box') || val.includes('peti') || val.includes('ctn') || val.includes('carton')) return 'Box';
-  if (val.includes('bag')) return 'Bag';
   if (val.includes('bora') || val.includes('sack')) return 'Bora';
-  if (val.includes('doz')) return 'Dozen';
-  if (val.includes('pkt') || val.includes('pack')) return 'Packet';
-  if (val.includes('mtr') || val.includes('meter')) return 'Meter';
+  if (val.includes('bag')) return 'Bag';
+  if (val.includes('pkt') || val.includes('packet') || val.includes('pack')) return 'Packet';
+  if (val.includes('kg') || val.includes('kilo')) return 'Kg';
+  if (val === 'l' || /\bltr\b|\blitre\b|\bl\b/.test(val) || val.includes('ltr') || val.includes('lit')) return 'Ltr';
+  if (val.includes('jar')) return 'Jar';
+  if (val.includes('tin')) return 'Tin';
+  if (/\b(pcs|pc|nag|piece|pieces)\b/.test(val)) return 'Pcs';
   const exact = VALID_UNITS.find((u) => u.toLowerCase() === val);
   return exact || 'Pcs';
 }
@@ -814,7 +816,7 @@ function createServer(options = {}) {
           '    {',
           '      "itemName": "Clean printed product name",',
           '      "quantity": 5,',
-          '      "unit": "Kg | Pcs | Box | Litre | Bag | Bora | Dozen | Packet | Meter",',
+          '      "unit": "Case | Box | Bora | Bag | Pcs | Packet | Kg | Ltr | Jar | Tin",',
           '      "listedRate": 1980,',
           '      "discountPercent": 0,',
           '      "sgstPercent": 0,',
@@ -827,7 +829,7 @@ function createServer(options = {}) {
           '  ]',
           '}',
           'Extraction Rules:',
-          '1. Dual Quantity/Unit cell: If quantity shows two units (e.g. "120.00 packet (5.00 box)" or "5 Box / 120 Pcs") while Rate is per Box (e.g. "1,980.00 box"), ALWAYS pick the quantity and unit matching the Rate column (quantity: 5, unit: "Box").',
+          '1. Dual Quantity/Unit cell: If quantity shows two units (e.g. "120.00 packet (5.00 box)" or "5 Case / 120 Pcs") while Rate is per Case/Box (e.g. "1,980.00 case"), ALWAYS pick the quantity and unit matching the Rate column (quantity: 5, unit: "Case"). Map CASE/CASES/CS strictly to "Case", BOX to "Box", BORA to "Bora", BAG to "Bag", PKT/PACKET to "Packet", KG to "Kg", LTR/L to "Ltr", JAR to "Jar", TIN to "Tin", PCS/PC/NAG to "Pcs".',
           '2. listedRate: Printed Rate / List Price / Price per Unit matching the chosen unit.',
           '3. discountPercent: Printed Disc % / Scheme % column on the row (default 0).',
           '4. sgstPercent, cgstPercent, igstPercent, cessPercent: Printed tax percentages on the row (default 0 if not printed).',
@@ -975,6 +977,17 @@ function createServer(options = {}) {
           return s || String(prev || '');
         };
 
+        const mergedCategories = Array.from(
+          new Set(
+            [
+              ...(Array.isArray(existing.customCategories) ? existing.customCategories : []),
+              ...(Array.isArray(body.customCategories) ? body.customCategories : []),
+            ]
+              .map((c) => String(c || '').trim())
+              .filter(Boolean)
+          )
+        );
+
         const record = {
           email,
           name: pickStr(body.name, existing.name || 'User').slice(0, 80),
@@ -983,6 +996,7 @@ function createServer(options = {}) {
           phone: pickStr(body.phone, existing.phone).slice(0, 30),
           city: pickStr(body.city, existing.city).slice(0, 80),
           businessType: pickStr(body.businessType, existing.businessType).slice(0, 60),
+          customCategories: mergedCategories,
           device: pickStr(body.device, existing.device || 'Web').slice(0, 40),
           joinedAt: existing.joinedAt || now,
           lastActive: now,
@@ -1126,4 +1140,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createServer, computeInvoiceNetRates };
+module.exports = { createServer, computeInvoiceNetRates, normalizeUnit, VALID_UNITS };

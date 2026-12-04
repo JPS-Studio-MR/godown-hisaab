@@ -2861,3 +2861,315 @@ body {
     justify-content: center;
   }
 }
+
+/* --- A-Z Smart Search, Sort Toggle & Dashboard Search --- */
+.az-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.search-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-input-wrap input {
+  width: 100%;
+  padding: 10px 34px 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  background: #fff;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.btn-sort-toggle {
+  flex-shrink: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.home-search-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.home-search-results {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.home-search-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+
+.home-search-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-search-info strong {
+  font-size: 0.88rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-search-info small {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.home-search-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.home-search-empty {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 8px;
+}
+
+/* --- Bulk Unit + Loose Pcs & Scan Custom Category --- */
+.qty-loose-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.qty-loose-row > input {
+  flex: 1;
+  min-width: 0;
+}
+
+.loose-pcs-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+
+.loose-pcs-wrap input {
+  width: 54px;
+  border: none !important;
+  padding: 6px 2px !important;
+  font-size: 0.86rem;
+  background: transparent !important;
+  outline: none;
+}
+
+.loose-plus-sign {
+  font-weight: 800;
+  color: var(--primary);
+  font-size: 0.9rem;
+}
+
+.loose-pcs-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.scan-cat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.scan-custom-cat-input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--primary);
+  border-radius: 7px;
+  font-size: 0.82rem;
+}
+
+.scan-loose-wrap input {
+  width: 44px;
+}
+
+/* --- Hisaab Search + Horizontal 4 Filter Pills + Bottom-Sheet Date Picker --- */
+.ledger-search-shell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ledger-filter-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ledger-filter-pills-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ledger-filter-pill {
+  flex-shrink: 0;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: var(--text);
+  font-size: 0.81rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.ledger-filter-pill.active {
+  background: #eff6ff;
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.sheet-date-picker {
+  background: #fff;
+}
+
+.date-radio-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.date-radio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.date-radio-row:last-child {
+  border-bottom: none;
+}
+
+.date-radio-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.date-radio-text strong {
+  font-size: 0.93rem;
+  color: var(--text);
+}
+
+.date-radio-text small {
+  font-size: 0.77rem;
+  color: var(--text-muted);
+}
+
+.date-radio-row input[type='radio'] {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--primary);
+}
+
+.custom-date-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+}
+
+.sheet-picker-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 55dvh;
+  overflow-y: auto;
+}
+
+.sheet-picker-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  text-align: left;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.sheet-picker-opt.active {
+  background: #eff6ff;
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.opt-check {
+  font-weight: 800;
+}

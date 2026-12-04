@@ -146,10 +146,26 @@
     };
   }
 
+  function normalizeCategoriesArray(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const raw of list) {
+      const clean = String(raw || '').trim();
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      out.push(clean);
+    }
+    return out;
+  }
+
   function buildDrivePayload(data) {
     const payload = {
       items: Array.isArray(data?.items) ? data.items : [],
       transactions: Array.isArray(data?.transactions) ? data.transactions : [],
+      customCategories: normalizeCategoriesArray(data?.customCategories),
       updatedAt: data?.updatedAt || new Date().toISOString(),
     };
     const bp = normalizeBusinessProfile(data?.businessProfile);
@@ -167,6 +183,7 @@
     return {
       items: Array.isArray(data?.items) ? data.items : [],
       transactions: Array.isArray(data?.transactions) ? data.transactions : [],
+      customCategories: normalizeCategoriesArray(data?.customCategories),
       businessProfile: normalizeBusinessProfile(data?.businessProfile),
       updatedAt: data?.updatedAt || new Date().toISOString(),
     };

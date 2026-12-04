@@ -168,6 +168,18 @@
             </button>
           </div>
 
+          <!-- Quick Alphabet Search on Dashboard -->
+          <div class="home-search-card">
+            <div class="az-search-row">
+              <div class="search-input-wrap">
+                <input type="search" id="homeQuickSearch" placeholder="🔍 Item khojein (A-Z instant search)..." />
+                <button type="button" class="search-clear-btn hidden" id="btnClearHomeSearch" aria-label="Clear search">✕</button>
+              </div>
+              <button type="button" class="btn-sort-toggle" id="btnHomeSortDir" title="Toggle A-Z / Z-A">A-Z ↓</button>
+            </div>
+            <div class="home-search-results hidden" id="homeSearchResults"></div>
+          </div>
+
           <!-- Big Clean Quick-Action Buttons -->
           <div class="home-actions-card">
             <h2 class="section-heading" data-i18n="quickActionsTitle">Turant Entry Karein</h2>
@@ -246,8 +258,12 @@
           </div>
 
           <div class="toolbar">
-            <div class="search-box">
-              <input type="search" id="stockSearch" data-i18n-placeholder="phSearchStock" placeholder="Item naam, SKU ya godown jagah khojein..." />
+            <div class="search-box az-search-row">
+              <div class="search-input-wrap">
+                <input type="search" id="stockSearch" data-i18n-placeholder="phSearchStock" placeholder="Item naam, SKU ya godown jagah khojein..." />
+                <button type="button" class="search-clear-btn hidden" id="btnClearStockSearch" aria-label="Clear search">✕</button>
+              </div>
+              <button type="button" class="btn-sort-toggle" id="btnStockSortDir" title="Toggle A-Z / Z-A">A-Z ↓</button>
             </div>
             <div class="filter-group">
               <select id="stockCategoryFilter" aria-label="Category Filter">
@@ -260,8 +276,8 @@
                 <option value="OK">In Stock</option>
               </select>
               <select id="stockSort">
+                <option value="name">Name (A-Z / Z-A)</option>
                 <option value="lowFirst">Low Stock First</option>
-                <option value="name">Name (A-Z)</option>
                 <option value="stockDesc">High Stock</option>
                 <option value="valueDesc">High Value</option>
               </select>
@@ -307,25 +323,31 @@
         <section class="page-view" id="page-ledger" aria-label="Stock Movement Ledger">
           <div class="page-title-bar">
             <h2 class="page-title" data-i18n="pageLedgerTitle">Aaya / Bika Hisaab</h2>
+            <button class="btn btn-ghost btn-sm hidden" id="btnClearLedgerFilters" type="button">Reset Filters</button>
           </div>
 
-          <div class="toolbar">
-            <div class="search-box">
-              <input type="search" id="ledgerSearch" placeholder="Item, Party naam ya bill note khojein..." />
+          <div class="ledger-search-shell">
+            <div class="az-search-row">
+              <div class="search-input-wrap">
+                <input type="search" id="ledgerSearch" placeholder="Item, Party naam ya bill note khojein..." />
+                <button type="button" class="search-clear-btn hidden" id="btnClearLedgerSearch" aria-label="Clear search">✕</button>
+              </div>
+              <button type="button" class="btn-sort-toggle" id="btnLedgerSortDir" title="Toggle A-Z / Z-A">A-Z ↓</button>
             </div>
-            <div class="filter-group">
-              <select id="ledgerTypeFilter">
-                <option value="ALL">Sabhi (Aaya + Bika)</option>
-                <option value="IN">Sirf Maal Aaya</option>
-                <option value="OUT">Sirf Maal Bika</option>
-              </select>
-              <select id="ledgerItemFilter">
-                <option value="ALL">Sabhi Items</option>
-              </select>
-              <input type="date" id="ledgerFromDate" title="From Date" />
-              <input type="date" id="ledgerToDate" title="To Date" />
-              <button class="btn btn-ghost btn-sm" id="btnClearLedgerFilters" type="button">Reset</button>
+
+            <div class="ledger-filter-pills-row" role="group" aria-label="Hisaab Filters">
+              <button type="button" class="ledger-filter-pill" id="pillLedgerType">Aaya / Bika ▾</button>
+              <button type="button" class="ledger-filter-pill" id="pillLedgerCategory">Category ▾</button>
+              <button type="button" class="ledger-filter-pill" id="pillLedgerItem">Item ▾</button>
+              <button type="button" class="ledger-filter-pill" id="pillLedgerDateRange">All Dates ▾</button>
             </div>
+
+            <!-- Hidden backing controls synced with pills -->
+            <input type="hidden" id="ledgerTypeFilter" value="ALL" />
+            <input type="hidden" id="ledgerCategoryFilter" value="ALL" />
+            <input type="hidden" id="ledgerItemFilter" value="ALL" />
+            <input type="hidden" id="ledgerFromDate" value="" />
+            <input type="hidden" id="ledgerToDate" value="" />
           </div>
 
           <div class="ledger-summary-strip" id="ledgerSummaryStrip">
@@ -370,6 +392,13 @@
           </div>
 
           <div class="toolbar">
+            <div class="search-box az-search-row">
+              <div class="search-input-wrap">
+                <input type="search" id="reportSearch" placeholder="Report mein item ya category khojein..." />
+                <button type="button" class="search-clear-btn hidden" id="btnClearReportSearch" aria-label="Clear search">✕</button>
+              </div>
+              <button type="button" class="btn-sort-toggle" id="btnReportSortDir" title="Toggle A-Z / Z-A">A-Z ↓</button>
+            </div>
             <div class="period-pills" role="group" aria-label="Report Period">
               <button class="period-btn active" data-period="today" data-i18n="periodToday" type="button">Aaj</button>
               <button class="period-btn" data-period="7days" data-i18n="period7Days" type="button">7 Din</button>
@@ -464,6 +493,13 @@
 
         <div class="form-group">
           <label for="txnItem">Item Chunein *</label>
+          <div class="az-search-row" style="margin-bottom:8px;">
+            <div class="search-input-wrap">
+              <input type="search" id="txnItemSearch" placeholder="🔍 Item naam type karke turant chunein (A-Z)..." />
+              <button type="button" class="search-clear-btn hidden" id="btnClearTxnItemSearch" aria-label="Clear search">✕</button>
+            </div>
+            <button type="button" class="btn-sort-toggle" id="btnTxnSortDir" title="Toggle A-Z / Z-A">A-Z ↓</button>
+          </div>
           <select id="txnItem" required></select>
           <div class="field-hint" id="txnItemHint"></div>
         </div>
@@ -471,7 +507,14 @@
         <div class="form-row">
           <div class="form-group">
             <label for="txnQty">Quantity * <span id="txnUnitLabel"></span></label>
-            <input type="number" id="txnQty" step="any" min="0.001" placeholder="e.g. 10" required />
+            <div class="qty-loose-row">
+              <input type="number" id="txnQty" step="any" min="0" placeholder="e.g. 3" />
+              <div class="loose-pcs-wrap hidden" id="txnLooseGroup">
+                <span class="loose-plus-sign">+</span>
+                <input type="number" id="txnLooseQty" step="1" min="0" placeholder="Pcs" />
+                <span class="loose-pcs-tag">Pcs</span>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="txnRate">Rate per Unit (₹)</label>
@@ -528,15 +571,16 @@
           <div class="form-group">
             <label for="itemUnit">Unit (Maap) *</label>
             <select id="itemUnit">
-              <option value="Pcs">Pcs (Nag)</option>
-              <option value="Kg">Kg</option>
-              <option value="Bag">Bag</option>
+              <option value="Case">Case</option>
+              <option value="Box">Box</option>
               <option value="Bora">Bora</option>
-              <option value="Box">Box / Peti</option>
-              <option value="Litre">Litre</option>
-              <option value="Dozen">Dozen</option>
+              <option value="Bag">Bag</option>
+              <option value="Pcs">Pcs</option>
               <option value="Packet">Packet</option>
-              <option value="Meter">Meter</option>
+              <option value="Kg">Kg</option>
+              <option value="Ltr">Ltr</option>
+              <option value="Jar">Jar</option>
+              <option value="Tin">Tin</option>
             </select>
           </div>
           <div class="form-group">
@@ -555,10 +599,22 @@
           </div>
         </div>
 
+        <div class="form-group hidden" id="itemPackSizeGroup">
+          <label for="itemPackSize" id="itemPackSizeLabel">1 Case mein kitne Pcs hain? (Optional)</label>
+          <input type="number" id="itemPackSize" step="1" min="1" placeholder="e.g. 24 (Loose Pcs auto-calculate ke liye)" />
+        </div>
+
         <div class="form-row">
           <div class="form-group" id="openingStockGroup">
             <label for="itemOpeningStock">Abhi Godown Mein Kitna Hai? (Opening)</label>
-            <input type="number" id="itemOpeningStock" step="any" min="0" placeholder="0" />
+            <div class="qty-loose-row">
+              <input type="number" id="itemOpeningStock" step="any" min="0" placeholder="0" />
+              <div class="loose-pcs-wrap hidden" id="itemOpeningLooseGroup">
+                <span class="loose-plus-sign">+</span>
+                <input type="number" id="itemOpeningLoosePcs" step="1" min="0" placeholder="Pcs" />
+                <span class="loose-pcs-tag">Pcs</span>
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label for="itemMinStock">Low Stock Alert Limit</label>
@@ -1105,7 +1161,13 @@
 
         <div id="adminCustomersPane">
           <div class="admin-toolbar">
-            <input type="search" id="adminCustomerSearch" placeholder="Search shop, owner, phone, city..." />
+            <div class="az-search-row" style="flex:1; min-width:200px;">
+              <div class="search-input-wrap">
+                <input type="search" id="adminCustomerSearch" placeholder="Search shop, owner, phone, city..." />
+                <button type="button" class="search-clear-btn hidden" id="btnClearAdminSearch" aria-label="Clear search">✕</button>
+              </div>
+              <button type="button" class="btn-sort-toggle" id="btnAdminSortDir" title="Toggle A-Z / Z-A">A-Z ↓</button>
+            </div>
             <button type="button" class="btn btn-primary btn-sm" id="btnExportCustomersExcel">⬇ Download Customers (Excel)</button>
           </div>
           <div class="admin-cards-list" id="adminCustomersList"></div>
@@ -1115,6 +1177,98 @@
           <div class="admin-cards-list" id="adminTicketsList"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: SHOW HISAAB FOR (PAYTM/PHONEPE DATE RANGE PICKER) -->
+  <div class="sheet-backdrop hidden" id="ledgerDateSheet" role="dialog" aria-modal="true" aria-labelledby="ledgerDateSheetTitle">
+    <div class="sheet-panel sheet-date-picker">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h3 id="ledgerDateSheetTitle" style="margin:0; font-size:1.05rem; font-weight:800;">Show Hisaab for</h3>
+        <button class="modal-close" id="btnCloseDateSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="date-radio-list" id="datePresetList">
+        <label class="date-radio-row">
+          <span class="date-radio-text">
+            <strong>Today</strong>
+            <small id="lblPresetTodayDate"></small>
+          </span>
+          <input type="radio" name="ledgerDatePreset" value="today" />
+        </label>
+        <label class="date-radio-row">
+          <span class="date-radio-text">
+            <strong>Yesterday</strong>
+            <small id="lblPresetYesterdayDate"></small>
+          </span>
+          <input type="radio" name="ledgerDatePreset" value="yesterday" />
+        </label>
+        <label class="date-radio-row">
+          <span class="date-radio-text">
+            <strong>Last 7 Days</strong>
+            <small id="lblPreset7Days"></small>
+          </span>
+          <input type="radio" name="ledgerDatePreset" value="7days" />
+        </label>
+        <label class="date-radio-row">
+          <span class="date-radio-text">
+            <strong>This Month</strong>
+            <small id="lblPresetThisMonth"></small>
+          </span>
+          <input type="radio" name="ledgerDatePreset" value="this_month" />
+        </label>
+        <label class="date-radio-row">
+          <span class="date-radio-text">
+            <strong>Last Month</strong>
+            <small id="lblPresetLastMonth"></small>
+          </span>
+          <input type="radio" name="ledgerDatePreset" value="last_month" />
+        </label>
+        <label class="date-radio-row">
+          <span class="date-radio-text">
+            <strong>Custom Date Range</strong>
+            <small>From Date – To Date chunein</small>
+          </span>
+          <input type="radio" name="ledgerDatePreset" value="custom" />
+        </label>
+      </div>
+
+      <div class="custom-date-box hidden" id="ledgerCustomDateBox">
+        <div class="form-row">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="customRangeFrom">From Date</label>
+            <input type="date" id="customRangeFrom" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="customRangeTo">To Date</label>
+            <input type="date" id="customRangeTo" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary" id="btnApplyCustomDateRange" style="width:100%; justify-content:center; margin-top:10px;">Apply Date Range</button>
+      </div>
+
+      <div style="margin-top:10px; display:flex; justify-content:flex-end;">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnDateSheetAllDates">Show All Dates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: HISAAB FILTER PICKER (TYPE / CATEGORY / ITEM) -->
+  <div class="sheet-backdrop hidden" id="ledgerFilterSheet" role="dialog" aria-modal="true" aria-labelledby="ledgerFilterSheetTitle">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h3 id="ledgerFilterSheetTitle" style="margin:0; font-size:1.05rem; font-weight:800;">Filter</h3>
+        <button class="modal-close" id="btnCloseLedgerFilterSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="az-search-row hidden" id="ledgerFilterSheetSearchWrap" style="margin-bottom:10px;">
+        <div class="search-input-wrap">
+          <input type="search" id="ledgerFilterSheetSearch" placeholder="🔍 A-Z search..." />
+          <button type="button" class="search-clear-btn hidden" id="btnClearLedgerPickerSearch" aria-label="Clear">✕</button>
+        </div>
+        <button type="button" class="btn-sort-toggle" id="btnLedgerPickerSortDir">A-Z ↓</button>
+      </div>
+      <div class="sheet-picker-options" id="ledgerFilterSheetOptions"></div>
     </div>
   </div>
 
