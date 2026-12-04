@@ -684,38 +684,58 @@ function createServer(options = {}) {
           'Rules: purchaseRate is the per-unit rate (if only line total is shown, divide line total by quantity). Quantity and purchaseRate must be numbers.',
         ].join('\n');
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-          geminiApiKey
-        )}`;
-
-        const geminiRes = await fetchFn(geminiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  {
-                    inline_data: {
-                      mime_type: mimeType,
-                      data: rawBase64,
+        const callGeminiModel = async (modelName) => {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
+            geminiApiKey
+          )}`;
+          const res = await fetchFn(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    { text: prompt },
+                    {
+                      inline_data: {
+                        mime_type: mimeType,
+                        data: rawBase64,
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: 'application/json',
               },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json',
-            },
-          }),
-        });
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          return { res, json };
+        };
 
-        const geminiJson = await geminiRes.json().catch(() => ({}));
+        let { res: geminiRes, json: geminiJson } = await callGeminiModel('gemini-3.5-flash-lite');
         if (!geminiRes.ok) {
-          const msg = geminiJson?.error?.message || `Gemini API error (${geminiRes.status})`;
-          return sendJson(res, 502, { error: msg });
+          const errMsg = String(geminiJson?.error?.message || '');
+          const errStatus = String(geminiJson?.error?.status || '');
+          const isModelUnsupported =
+            geminiRes.status === 404 ||
+            errStatus === 'NOT_FOUND' ||
+            /not found|not supported|deprecated|unknown model/i.test(errMsg);
+          if (isModelUnsupported) {
+            ({ res: geminiRes, json: geminiJson } = await callGeminiModel('gemini-2.5-flash'));
+          }
+        }
+
+        if (!geminiRes.ok) {
+          const rawMsg = String(geminiJson?.error?.message || `Gemini API error (${geminiRes.status})`);
+          if (/user location is not supported|location is not supported/i.test(rawMsg)) {
+            return sendJson(res, 502, {
+              error: 'Server region unsupported hai — Render service ko US (Oregon/Ohio) region mein deploy karein.',
+            });
+          }
+          return sendJson(res, 502, { error: rawMsg });
         }
 
         const candidateText =

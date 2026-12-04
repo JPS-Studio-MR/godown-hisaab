@@ -264,6 +264,79 @@
       btnNext: 'अगला →',
       phSearchStock: 'आइटम नाम, SKU या गोदाम जगह खोजें...',
     },
+    punjabi: {
+      navHome: 'ਹੋਮ',
+      navStock: 'ਸਟਾਕ',
+      navLedger: 'ਹਿਸਾਬ',
+      navReport: 'ਰਿਪੋਰਟਾਂ',
+      btnStockIn: 'ਮਾਲ ਆਇਆ',
+      btnStockOut: 'ਮਾਲ ਵਿਕਿਆ',
+      btnNewItem: 'ਨਵਾਂ ਆਈਟਮ',
+      btnScanBill: 'ਬਿੱਲ ਸਕੈਨ (AI)',
+      subStockIn: 'ਸਟਾਕ ਇਨ / ਖਰੀਦ',
+      subStockOut: 'ਸਟਾਕ ਆਊਟ / ਵਿਕਰੀ',
+      subNewItem: 'ਗੋਦਾਮ ਵਿੱਚ ਜੋੜੋ',
+      subScanBill: 'ਫੋਟੋ ਤੋਂ ਆਟੋ ਸਟਾਕ ਇਨ',
+      quickActionsTitle: 'ਤੁਰੰਤ ਐਂਟਰੀ ਕਰੋ',
+      recentActivityTitle: 'ਹਾਲ ਦੀਆਂ ਐਂਟਰੀਆਂ',
+      pageStockTitle: 'ਗੋਦਾਮ ਸਟਾਕ',
+      pageLedgerTitle: 'ਆਇਆ / ਵਿਕਿਆ ਹਿਸਾਬ',
+      pageReportTitle: 'ਆਇਆ ਬਨਾਮ ਵਿਕਿਆ ਰਿਪੋਰਟ',
+      kpiTotalStock: 'ਕੁੱਲ ਮਾਲ',
+      kpiItemsCount: 'ਆਈਟਮ',
+      kpiStockValue: 'ਸਟਾਕ ਕੀਮਤ',
+      kpiTodaySummary: 'ਅੱਜ ਦਾ ਹਿਸਾਬ',
+      kpiLowStock: 'ਘੱਟ ਸਟਾਕ',
+      periodToday: 'ਅੱਜ',
+      period7Days: '7 ਦਿਨ',
+      periodMonth: 'ਇਸ ਮਹੀਨੇ',
+      periodAll: 'ਕੁੱਲ ਸਮਾਂ',
+      btnDownloadExcel: 'ਐਕਸਲ ਡਾਊਨਲੋਡ',
+      btnPrint: 'ਪ੍ਰਿੰਟ',
+      catSummaryTitle: 'ਕੈਟੇਗਰੀ-ਵਾਈਜ਼ ਸਾਰ',
+      scanBannerTitle: 'ਬਿੱਲ ਫੋਟੋ ਤੋਂ ਆਟੋ ਸਟਾਕ ਇਨ?',
+      scanBannerSub: 'AI ਬਿੱਲ ਸਕੈਨ ਨਾਲ ਸਾਰੇ ਆਈਟਮ ਇੱਕੋ ਵਾਰ ਜੋੜੋ',
+      lblCategory: 'ਕੈਟੇਗਰੀ',
+      scanPageHeading: 'ਬਿੱਲ / ਪਰਚੀ ਫੋਟੋ ਤੋਂ ਆਟੋਮੈਟਿਕ ਸਟਾਕ ਇਨ',
+      scanPageSub: 'ਸਪਲਾਇਰ ਬਿੱਲ ਦੀ ਫੋਟੋ ਖਿੱਚੋ ਜਾਂ ਗੈਲਰੀ ਤੋਂ ਚੁਣੋ। AI ਸਾਰੇ ਆਈਟਮ, ਮਾਤਰਾ ਅਤੇ ਰੇਟ ਪੜ੍ਹ ਲਵੇਗਾ।',
+      btnTakePhoto: 'ਫੋਟੋ ਲਓ (ਕੈਮਰਾ)',
+      btnUploadBill: 'ਬਿੱਲ ਫੋਟੋ ਅਪਲੋਡ ਕਰੋ',
+      lblSupplier: 'ਸਪਲਾਇਰ / ਪਾਰਟੀ ਦਾ ਨਾਮ',
+      scanEditHint: 'ਆਈਟਮ ਜਾਂਚੋ ਜਾਂ ਬਦਲੋ (ਨਵੇਂ ਆਈਟਮ ਆਪਣੇ ਆਪ ਬਣ ਜਾਣਗੇ):',
+      btnConfirmScanAll: 'ਕਨਫਰਮ ਕਰੋ ਤੇ ਸਾਰੇ ਸਟਾਕ ਵਿੱਚ ਜੋੜੋ',
+      menuDemoTitle: 'ਐਪ ਡੈਮੋ ਅਤੇ ਗਾਈਡ',
+      menuDemoSub: '5 ਆਸਾਨ ਕਦਮਾਂ ਵਿੱਚ ਪੂਰੀ ਐਪ ਸਮਝੋ',
+      menuToolsHeading: 'ਐਪ ਟੂਲਜ਼ ਅਤੇ ਸੈਟਿੰਗਜ਼',
+      menuBusinessProfile: 'ਮੇਰਾ ਬਿਜ਼ਨਸ ਪ੍ਰੋਫਾਈਲ',
+      menuBusinessProfileSub: 'ਦੁਕਾਨ ਦਾ ਨਾਮ, ਮੋਬਾਈਲ ਅਤੇ ਸ਼ਹਿਰ ਬਦਲੋ',
+      menuSupport: 'ਗ੍ਰਾਹਕ ਸਹਾਇਤਾ (Support)',
+      menuSupportSub: 'WhatsApp, ਈਮੇਲ ਜਾਂ ਮਦਦ ਸੁਨੇਹਾ ਭੇਜੋ',
+      menuPhoneSync: 'ਫੋਨ ਸਿੰਕ',
+      menuPhoneSyncSub: 'Android ਅਤੇ iOS ਉੱਤੇ ਆਟੋ-ਸਿੰਕ ਕਰੋ',
+      menuLangTitle: 'ਭਾਸ਼ਾ (Language)',
+      menuInstallTitle: 'ਐਪ ਇੰਸਟਾਲ ਕਰੋ',
+      menuInstallSub: 'ਹੋਮ ਸਕ੍ਰੀਨ ਉੱਤੇ ਐਪ ਜੋੜੋ',
+      menuSampleData: 'ਸੈਂਪਲ ਗੋਦਾਮ ਡੇਟਾ ਲੋਡ ਕਰੋ',
+      menuDownloadStock: 'ਸਟਾਕ ਸ਼ੀਟ ਡਾਊਨਲੋਡ (Excel)',
+      menuDownloadStockSub: 'ਸਾਰੇ ਸਟਾਕ ਦੀ ਸੂਚੀ ਡਾਊਨਲੋਡ ਕਰੋ',
+      menuDownloadLedger: 'ਪੂਰਾ ਹਿਸਾਬ ਡਾਊਨਲੋਡ (Excel)',
+      menuDownloadLedgerSub: 'ਆਇਆ-ਵਿਕਿਆ ਦਾ ਪੂਰਾ ਰਿਕਾਰਡ',
+      menuSaveBackup: 'ਬੈਕਅੱਪ ਫਾਈਲ ਸੇਵ ਕਰੋ',
+      menuSaveBackupSub: 'ਫੋਨ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਬੈਕਅੱਪ ਰੱਖੋ',
+      menuRestoreBackup: 'ਬੈਕਅੱਪ ਫਾਈਲ ਵਾਪਸ ਲੋਡ ਕਰੋ',
+      menuRestoreBackupSub: 'ਪੁਰਾਣਾ ਬੈਕਅੱਪ ਵਾਪਸ ਲਿਆਓ',
+      menuPrintReport: 'ਰਿਪੋਰਟ ਪ੍ਰਿੰਟ ਕਰੋ',
+      menuClearAll: 'ਸਾਰਾ ਡੇਟਾ ਸਾਫ਼ ਕਰੋ',
+      menuLogout: 'ਲੌਗਆਊਟ',
+      menuLogoutSub: 'Google ਖਾਤੇ ਤੋਂ ਸਾਈਨ ਆਊਟ ਕਰੋ',
+      welcomeTitle: 'ਗੋਦਾਮ ਹਿਸਾਬ ਵਿੱਚ ਸੁਆਗਤ ਹੈ! 🎉',
+      welcomeBody: 'ਸਿਰਫ਼ 30 ਸਕਿੰਟਾਂ ਵਿੱਚ ਜਾਣੋ ਕਿ ਤੁਸੀਂ ਗੋਦਾਮ ਸਟਾਕ, AI ਬਿੱਲ ਸਕੈਨ ਅਤੇ Google Drive ਆਟੋ-ਸਿੰਕ ਕਿਵੇਂ ਵਰਤ ਸਕਦੇ ਹੋ।',
+      btnSkip: 'ਛੱਡੋ',
+      btnStartDemo: '30-ਸਕਿੰਟ ਡੈਮੋ ਸ਼ੁਰੂ ਕਰੋ',
+      btnBack: 'ਪਿੱਛੇ',
+      btnNext: 'ਅਗਲਾ →',
+      phSearchStock: 'ਆਈਟਮ ਨਾਮ, SKU ਜਾਂ ਗੋਦਾਮ ਥਾਂ ਲੱਭੋ...',
+    },
   };
 
   const DEMO_STEPS = [
@@ -273,11 +346,13 @@
         english: '1. Add Item',
         hinglish: '1. Add Item (Naya Maal Jodein)',
         hindi: '1. आइटम जोड़ें (Add Item)',
+        punjabi: '1. ਆਈਟਮ ਜੋੜੋ (Add Item)',
       },
       desc: {
         english: 'Tap "+ Add Item" to enter your product name, unit (Kg/Pcs/Box), category, opening stock, and purchase/selling rates.',
         hinglish: '"+ Naya Item" dabakar product naam, unit (Kg/Pcs/Box), category, opening stock aur kharid/bikri rate add karein.',
         hindi: '"+ नया आइटम" दबाकर प्रोडक्ट का नाम, यूनिट (Kg/Pcs/Box), कैटेगरी, शुरुआती स्टॉक और खरीद/बिक्री दर जोड़ें।',
+        punjabi: '"+ ਨਵਾਂ ਆਈਟਮ" ਦਬਾ ਕੇ ਪ੍ਰੋਡਕਟ ਦਾ ਨਾਮ, ਯੂਨਿਟ (Kg/Pcs/Box), ਕੈਟੇਗਰੀ, ਸ਼ੁਰੂਆਤੀ ਸਟਾਕ ਅਤੇ ਖਰੀਦ/ਵਿਕਰੀ ਰੇਟ ਜੋੜੋ।',
       },
     },
     {
@@ -286,11 +361,13 @@
         english: '2. Stock In & AI Bill Scan',
         hinglish: '2. Stock In & AI Bill Scan',
         hindi: '2. स्टॉक इन और AI बिल स्कैन',
+        punjabi: '2. ਸਟਾਕ ਇਨ ਅਤੇ AI ਬਿੱਲ ਸਕੈਨ',
       },
       desc: {
         english: 'Record incoming stock manually or tap "Scan Bill (AI)" to snap a photo of a supplier bill — AI reads all items into Stock In automatically.',
         hinglish: 'Naya maal aane par manual entry karein ya "Scan Bill (AI)" se supplier bill ki photo lein — AI sabhi items auto-read karke Stock In kar dega.',
         hindi: 'नया माल आने पर मैन्युअल एंट्री करें या "बिल स्कैन (AI)" से बिल की फोटो लें — AI सभी आइटम पढ़कर अपने आप स्टॉक में जोड़ देगा।',
+        punjabi: 'ਨਵਾਂ ਮਾਲ ਆਉਣ ਤੇ ਹੱਥੀਂ ਐਂਟਰੀ ਕਰੋ ਜਾਂ "ਬਿੱਲ ਸਕੈਨ (AI)" ਨਾਲ ਬਿੱਲ ਦੀ ਫੋਟੋ ਲਓ — AI ਸਾਰੇ ਆਈਟਮ ਪੜ੍ਹ ਕੇ ਸਟਾਕ ਵਿੱਚ ਜੋੜ ਦੇਵੇਗਾ।',
       },
     },
     {
@@ -299,11 +376,13 @@
         english: '3. Stock Out (Sales / Dispatch)',
         hinglish: '3. Stock Out (Maal Bika / Dispatch)',
         hindi: '3. स्टॉक आउट (माल बिका)',
+        punjabi: '3. ਸਟਾਕ ਆਊਟ (ਮਾਲ ਵਿਕਿਆ)',
       },
       desc: {
         english: 'Tap "− Stock Out" whenever goods are sold or dispatched. Godown balance updates live with built-in oversell protection.',
         hinglish: 'Maal bikne ya dispatch hone par "− Maal Bika" dabayein. Godown stock balance live update hota hai aur kam stock hone par alert milta hai.',
         hindi: 'माल बिकने पर "− माल बिका" दबाएं। गोदाम का बैलेंस तुरंत अपडेट होता है और स्टॉक खत्म होने से पहले अलर्ट मिलता है।',
+        punjabi: 'ਮਾਲ ਵਿਕਣ ਤੇ "− ਮਾਲ ਵਿਕਿਆ" ਦਬਾਓ। ਗੋਦਾਮ ਦਾ ਬੈਲੇਂਸ ਤੁਰੰਤ ਅਪਡੇਟ ਹੁੰਦਾ ਹੈ ਅਤੇ ਘੱਟ ਸਟਾਕ ਹੋਣ ਤੇ ਅਲਰਟ ਮਿਲਦਾ ਹੈ।',
       },
     },
     {
@@ -312,11 +391,13 @@
         english: '4. Reports & Excel Export',
         hinglish: '4. Reports & Excel Export',
         hindi: '4. रिपोर्ट्स और एक्सेल एक्सपोर्ट',
+        punjabi: '4. ਰਿਪੋਰਟਾਂ ਅਤੇ ਐਕਸਲ ਐਕਸਪੋਰਟ',
       },
       desc: {
         english: 'Open the Reports tab to inspect Category-Wise Summary, filter by category, and download grouped or single-category Excel sheets.',
         hinglish: 'Reports tab mein Category-Wise Summary dekhein, category filter lagayein, aur grouped ya single category Excel sheet download karein.',
         hindi: 'रिपोर्ट्स टैब में कैटेगरी-वाइज सारांश देखें, कैटेगरी फ़िल्टर लगाएं और ग्रुप या सिंगल कैटेगरी एक्सेल रिपोर्ट डाउनलोड करें।',
+        punjabi: 'ਰਿਪੋਰਟਾਂ ਟੈਬ ਵਿੱਚ ਕੈਟੇਗਰੀ-ਵਾਈਜ਼ ਸਾਰ ਦੇਖੋ, ਕੈਟੇਗਰੀ ਫਿਲਟਰ ਲਗਾਓ ਅਤੇ ਐਕਸਲ ਸ਼ੀਟ ਡਾਊਨਲੋਡ ਕਰੋ।',
       },
     },
     {
@@ -325,11 +406,13 @@
         english: '5. Auto Cloud Sync',
         hinglish: '5. Auto Cloud Sync (Google Drive)',
         hindi: '5. ऑटो क्लाउड सिंक (Google Drive)',
+        punjabi: '5. ਆਟੋ ਕਲਾਊਡ ਸਿੰਕ (Google Drive)',
       },
       desc: {
         english: 'Every change auto-syncs silently to your private Google Drive in 2 seconds. Even offline changes sync automatically once internet returns!',
         hinglish: 'Har entry ke 2 second baad data silently aapke Google Drive par auto-sync ho jata hai. Offline changes bhi internet aate hi sync ho jate hain!',
         hindi: 'हर एंट्री के 2 सेकंड बाद डेटा चुपचाप आपके Google Drive में सेव हो जाता है। इंटरनेट आने पर ऑफलाइन बदलाव भी अपने आप सिंक हो जाते हैं!',
+        punjabi: 'ਹਰ ਐਂਟਰੀ ਦੇ 2 ਸਕਿੰਟ ਬਾਅਦ ਡੇਟਾ ਚੁੱਪਚਾਪ ਤੁਹਾਡੇ Google Drive ਵਿੱਚ ਸੇਵ ਹੋ ਜਾਂਦਾ ਹੈ। ਇੰਟਰਨੈੱਟ ਆਉਣ ਤੇ ਆਫਲਾਈਨ ਬਦਲਾਅ ਵੀ ਸਿੰਕ ਹੋ ਜਾਂਦੇ ਹਨ!',
       },
     },
   ];
@@ -348,7 +431,7 @@
   let driveModifiedTime = '';
   let lastSyncAt = Number(localStorage.getItem(LAST_SYNC_KEY) || 0);
   let deferredInstallPrompt = null;
-  let currentLang = ['english', 'hinglish', 'hindi'].includes(localStorage.getItem('godown_lang'))
+  let currentLang = ['english', 'hinglish', 'hindi', 'punjabi'].includes(localStorage.getItem('godown_lang'))
     ? localStorage.getItem('godown_lang')
     : 'hinglish';
   let activePage = 'home';
@@ -1285,12 +1368,20 @@
 
   function openAccountSheet() {
     closeMoreSheet();
-    $('accountSheet').classList.remove('hidden');
+    const el = $('accountSheet');
+    if (el) {
+      el.classList.add('open');
+      el.setAttribute('aria-hidden', 'false');
+    }
     $('btnAccountProfile').setAttribute('aria-expanded', 'true');
   }
 
   function closeAccountSheet() {
-    $('accountSheet').classList.add('hidden');
+    const el = $('accountSheet');
+    if (el) {
+      el.classList.remove('open');
+      el.setAttribute('aria-hidden', 'true');
+    }
     $('btnAccountProfile').setAttribute('aria-expanded', 'false');
   }
 
@@ -1320,7 +1411,7 @@
     $(id).classList.add('hidden');
   }
 
-  // --- 3-Way Language Switcher with Smooth Animation ---
+  // --- 4-Way Language Switcher with Smooth Animation ---
 
   function applyLanguage(animate = false) {
     const dict = I18N[currentLang] || I18N.hinglish;
@@ -1333,27 +1424,22 @@
       if (dict[key]) el.placeholder = dict[key];
     });
 
-    const headerLabelMap = {
-      english: 'EN',
-      hinglish: 'Hinglish',
-      hindi: 'हिंदी',
+    const labelMap = {
+      english: 'English (EN)',
+      hinglish: 'Hinglish (HI-EN)',
+      hindi: 'हिंदी (HI)',
+      punjabi: 'ਪੰਜਾਬੀ (PA)',
     };
-    const nextHintMap = {
-      english: 'English (tap for Hinglish)',
-      hinglish: 'Hinglish (tap for हिंदी)',
-      hindi: 'हिंदी (tap for English)',
-    };
-    if ($('headerLangLabel')) $('headerLangLabel').textContent = headerLabelMap[currentLang] || 'Hinglish';
-    if ($('sheetLangValue')) $('sheetLangValue').textContent = nextHintMap[currentLang] || '';
+    if ($('sheetLangValue')) $('sheetLangValue').textContent = labelMap[currentLang] || 'Hinglish';
+
+    document.querySelectorAll('[data-lang-pick]').forEach((card) => {
+      const isMatch = card.dataset.langPick === currentLang;
+      card.classList.toggle('active', isMatch);
+      card.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
 
     if (animate) {
-      const pill = $('btnHeaderLangToggle');
       const main = document.querySelector('.main-content');
-      if (pill) {
-        pill.classList.remove('lang-flip');
-        void pill.offsetWidth;
-        pill.classList.add('lang-flip');
-      }
       if (main) {
         main.classList.remove('lang-fade-in');
         void main.offsetWidth;
@@ -1362,10 +1448,9 @@
     }
   }
 
-  function cycleLanguage() {
-    const order = ['english', 'hinglish', 'hindi'];
-    const idx = order.indexOf(currentLang);
-    currentLang = order[(idx + 1) % order.length];
+  function setLanguage(lang) {
+    if (!['english', 'hinglish', 'hindi', 'punjabi'].includes(lang)) return;
+    currentLang = lang;
     localStorage.setItem('godown_lang', currentLang);
     applyLanguage(true);
     renderAll();
@@ -1375,11 +1460,14 @@
 
   function renderDemoStep() {
     const step = DEMO_STEPS[demoStepIdx] || DEMO_STEPS[0];
-    const lang = currentLang === 'english' || currentLang === 'hindi' ? currentLang : 'hinglish';
-    $('demoStepCounter').textContent =
-      lang === 'hindi'
-        ? `चरण ${demoStepIdx + 1} / ${DEMO_STEPS.length}`
-        : `Step ${demoStepIdx + 1} of ${DEMO_STEPS.length}`;
+    const lang = ['english', 'hindi', 'punjabi'].includes(currentLang) ? currentLang : 'hinglish';
+    if (lang === 'hindi') {
+      $('demoStepCounter').textContent = `चरण ${demoStepIdx + 1} / ${DEMO_STEPS.length}`;
+    } else if (lang === 'punjabi') {
+      $('demoStepCounter').textContent = `ਕਦਮ ${demoStepIdx + 1} / ${DEMO_STEPS.length}`;
+    } else {
+      $('demoStepCounter').textContent = `Step ${demoStepIdx + 1} of ${DEMO_STEPS.length}`;
+    }
     $('demoStepIcon').textContent = step.icon;
     $('demoStepTitle').textContent = step.title[lang];
     $('demoStepDesc').textContent = step.desc[lang];
@@ -1391,6 +1479,8 @@
       demoStepIdx === DEMO_STEPS.length - 1
         ? lang === 'hindi'
           ? 'पूरा हुआ ✓'
+          : lang === 'punjabi'
+          ? 'ਪੂਰਾ ਹੋਇਆ ✓'
           : 'Done ✓'
         : I18N[lang].btnNext;
   }
@@ -1820,14 +1910,34 @@
         ? `Sale Val: ${fmtMoney(totalSellVal)}`
         : currentLang === 'hindi'
         ? `बिक्री मूल्य: ${fmtMoney(totalSellVal)}`
+        : currentLang === 'punjabi'
+        ? `ਵਿਕਰੀ ਮੁੱਲ: ${fmtMoney(totalSellVal)}`
         : `Bikri: ${fmtMoney(totalSellVal)}`;
-    $('kpiTodayIn').textContent = `+${fmtNum(todayIn)} ${currentLang === 'english' ? 'In' : currentLang === 'hindi' ? 'आया' : 'Aaya'}`;
-    $('kpiTodayOut').textContent = `−${fmtNum(todayOut)} ${currentLang === 'english' ? 'Out' : currentLang === 'hindi' ? 'बिका' : 'Bika'}`;
+    $('kpiTodayIn').textContent = `+${fmtNum(todayIn)} ${
+      currentLang === 'english'
+        ? 'In'
+        : currentLang === 'hindi'
+        ? 'आया'
+        : currentLang === 'punjabi'
+        ? 'ਆਇਆ'
+        : 'Aaya'
+    }`;
+    $('kpiTodayOut').textContent = `−${fmtNum(todayOut)} ${
+      currentLang === 'english'
+        ? 'Out'
+        : currentLang === 'hindi'
+        ? 'बिका'
+        : currentLang === 'punjabi'
+        ? 'ਵਿਕਿਆ'
+        : 'Bika'
+    }`;
     $('kpiTodaySales').textContent =
       currentLang === 'english'
         ? `Sales: ${fmtMoney(todaySaleAmt)}`
         : currentLang === 'hindi'
         ? `बिक्री: ${fmtMoney(todaySaleAmt)}`
+        : currentLang === 'punjabi'
+        ? `ਵਿਕਰੀ: ${fmtMoney(todaySaleAmt)}`
         : `Bikri: ${fmtMoney(todaySaleAmt)}`;
 
     $('kpiLowCount').textContent = lowItems.length;
@@ -1837,10 +1947,19 @@
       $('kpiLowMeta').textContent =
         currentLang === 'english'
           ? `${zeroCount} out, ${lowItems.length - zeroCount} low`
+          : currentLang === 'punjabi'
+          ? `${zeroCount} ਖਤਮ, ${lowItems.length - zeroCount} ਘੱਟ`
           : `${zeroCount} khatam, ${lowItems.length - zeroCount} kam`;
     } else {
       kpiAlertCard.classList.remove('has-alerts');
-      $('kpiLowMeta').textContent = currentLang === 'english' ? 'All OK' : currentLang === 'hindi' ? 'सब ठीक है' : 'Sab OK hai';
+      $('kpiLowMeta').textContent =
+        currentLang === 'english'
+          ? 'All OK'
+          : currentLang === 'hindi'
+          ? 'सब ठीक है'
+          : currentLang === 'punjabi'
+          ? 'ਸਭ ਠੀਕ ਹੈ'
+          : 'Sab OK hai';
     }
 
     const banner = $('lowStockBanner');
@@ -1851,6 +1970,8 @@
       $('lowStockBannerTitle').textContent =
         currentLang === 'english'
           ? `${lowItems.length} item(s) running low or out of stock!`
+          : currentLang === 'punjabi'
+          ? `${lowItems.length} ਆਈਟਮ ਘੱਟ ਜਾਂ ਖਤਮ ਹੋ ਰਹੇ ਹਨ!`
           : `${lowItems.length} item(s) kam ya khatam ho rahe hain!`;
       $('lowStockChips').innerHTML = lowItems
         .slice(0, 6)
@@ -1906,7 +2027,12 @@
   function renderCategoryChipsBar(containerEl, activeCat, onSelect) {
     const entries = getPresentCategories();
     const totalCount = state.items.length;
-    const allLabel = currentLang === 'hindi' ? `सभी (${totalCount})` : `All (${totalCount})`;
+    const allLabel =
+      currentLang === 'hindi'
+        ? `सभी (${totalCount})`
+        : currentLang === 'punjabi'
+        ? `ਸਭ (${totalCount})`
+        : `All (${totalCount})`;
     containerEl.innerHTML =
       `<button type="button" class="cat-chip${activeCat === 'ALL' ? ' active' : ''}" data-cat="ALL">${allLabel}</button>` +
       entries
@@ -2966,7 +3092,6 @@
       }
     });
 
-    $('btnHeaderLangToggle').addEventListener('click', cycleLanguage);
     $('btnNotificationBell').addEventListener('click', openNoticesModal);
 
     // Promo carousel controls (dots, swipe, dismiss)
@@ -3261,8 +3386,16 @@
     });
 
     $('btnLangToggle').addEventListener('click', () => {
-      cycleLanguage();
-      closeMoreSheet();
+      const acc = $('langAccordion');
+      const isOpen = acc.classList.toggle('open');
+      $('btnLangToggle').setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      acc.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    });
+
+    $('langAccordion').addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-lang-pick]');
+      if (!opt) return;
+      setLanguage(opt.dataset.langPick);
     });
 
     $('btnExportStockCsv').addEventListener('click', () => exportStockCsv(false));

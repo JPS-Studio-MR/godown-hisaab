@@ -400,6 +400,70 @@ test('/api/scan-bill extracts items via Gemini 3.5 Flash-Lite and normalizes uni
   }
 });
 
+test('/api/scan-bill falls back from gemini-3.5-flash-lite to gemini-2.5-flash and translates location block error', async () => {
+  const calledModels = [];
+  const fakeFetchFallback = async (url) => {
+    if (url.includes('gemini-3.5-flash-lite')) {
+      calledModels.push('3.5-lite');
+      return new Response(
+        JSON.stringify({ error: { status: 'NOT_FOUND', message: 'models/gemini-3.5-flash-lite is not found' } }),
+        { status: 404 }
+      );
+    }
+    if (url.includes('gemini-2.5-flash')) {
+      calledModels.push('2.5-flash');
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: JSON.stringify({ items: [{ itemName: 'Sugar', quantity: 5, unit: 'Kg', purchaseRate: 44 }] }) }],
+              },
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const ctx1 = await startTestServer({ geminiApiKey: 'k1', fetchFn: fakeFetchFallback });
+  try {
+    const res = await fetch(`${ctx1.baseUrl}/api/scan-bill`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: 'ZmFrZQ==', mimeType: 'image/jpeg' }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.deepEqual(calledModels, ['3.5-lite', '2.5-flash']);
+    assert.equal(data.items[0].itemName, 'Sugar');
+  } finally {
+    await ctx1.close();
+  }
+
+  const fakeFetchRegion = async () =>
+    new Response(
+      JSON.stringify({ error: { message: 'User location is not supported for the API use.' } }),
+      { status: 400 }
+    );
+
+  const ctx2 = await startTestServer({ geminiApiKey: 'k2', fetchFn: fakeFetchRegion });
+  try {
+    const res = await fetch(`${ctx2.baseUrl}/api/scan-bill`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageBase64: 'ZmFrZQ==', mimeType: 'image/jpeg' }),
+    });
+    assert.equal(res.status, 502);
+    const errBody = await res.json();
+    assert.ok(errBody.error.includes('US (Oregon/Ohio)'));
+  } finally {
+    await ctx2.close();
+  }
+});
+
 test('DriveSync withAutoRefresh retries once on 401 and createDebouncedSync coalesces rapid edits', async () => {
   let token = 'expired';
   let attempts = 0;
@@ -442,10 +506,14 @@ test('server serves notices.json with notifications & carouselAds and clean head
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(!html.includes('id="headerDriveText"'));
+    assert.ok(!html.includes('id="btnHeaderLangToggle"'));
     assert.ok(html.includes('id="headerDriveDot"'));
     assert.ok(html.includes('id="btnAccountProfile"'));
-    assert.ok(html.includes('id="accountSheet"'));
+    assert.ok(html.includes('class="sheet-backdrop sheet-left" id="accountSheet"'));
     assert.ok(html.includes('id="btnManualSyncNow"'));
+    assert.ok(html.includes('id="langAccordion"'));
+    assert.ok(html.includes('data-lang-pick="punjabi"'));
+    assert.ok(html.includes('ਪੰਜਾਬੀ'));
     assert.ok(html.includes('id="btnNotificationBell"'));
     assert.ok(html.includes('id="promoCarouselSection"'));
     assert.ok(html.includes('id="noticesModal"'));
