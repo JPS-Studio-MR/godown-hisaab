@@ -850,13 +850,13 @@ test('computeInvoiceNetRates handles net-rate, discount-only, tax-inclusive, and
     assert.ok(!html.includes('id="btnLedgerSortDir"'));
     assert.ok(!html.includes('id="btnReportSortDir"'));
 
-    // Verify pure English I18N block has zero Hinglish words
+    // Verify pure English I18N block has zero Hinglish words (excluding brand name "Godown Hisaab")
     const appJsRes = await fetch(`${ctx.baseUrl}/app.js`);
     const appJs = await appJsRes.text();
-    const enMatch = /english:\s*\{([\s\S]*?)\n\s*\},\n\s*hinglish:/.exec(appJs);
+    const enMatch = /english:\s*\{([\s\S]*?)\r?\n\s*\},\r?\n\s*hinglish:/.exec(appJs);
     assert.ok(enMatch);
-    const enBlock = enMatch[1];
-    assert.ok(!/\b(Maal|Aaya|Bika|Hisaab|Kharid|Bikri|Sabhi|khojein|Godown)\b/.test(enBlock));
+    const enBlock = enMatch[1].replace(/Godown Hisaab/g, '');
+    assert.ok(!/\b(Maal|Aaya|Bika|Hisaab|Kharid|Bikri|Sabhi|khojein|Godown)\b/i.test(enBlock));
   } finally {
     await ctx.close();
   }
