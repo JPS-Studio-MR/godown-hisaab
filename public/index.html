@@ -78,13 +78,19 @@
           </button>
         </div>
 
-        <button class="more-menu-btn" id="btnMoreMenu" type="button" aria-label="More options" aria-expanded="false">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="5" r="1.3" fill="currentColor"/>
-            <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
-            <circle cx="12" cy="19" r="1.3" fill="currentColor"/>
-          </svg>
-        </button>
+        <div class="topbar-right">
+          <button type="button" class="lang-pill-btn" id="btnHeaderLangToggle" title="Switch Language (English / Hinglish / हिंदी)" aria-label="Switch Language">
+            <span class="lang-pill-globe">🌐</span>
+            <span id="headerLangLabel">Hinglish</span>
+          </button>
+          <button class="more-menu-btn" id="btnMoreMenu" type="button" aria-label="More options" aria-expanded="false">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="5" r="1.3" fill="currentColor"/>
+              <circle cx="12" cy="12" r="1.3" fill="currentColor"/>
+              <circle cx="12" cy="19" r="1.3" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -113,6 +119,7 @@
         <div class="sidebar-quick">
           <button class="btn btn-in sidebar-btn" id="btnSidebarIn" type="button">+ <span data-i18n="btnStockIn">Maal Aaya</span></button>
           <button class="btn btn-out sidebar-btn" id="btnSidebarOut" type="button">− <span data-i18n="btnStockOut">Maal Bika</span></button>
+          <button class="btn btn-ai sidebar-btn" id="btnSidebarScanBill" type="button">📷 <span data-i18n="btnScanBill">Scan Bill (AI)</span></button>
           <button class="btn btn-primary sidebar-btn" id="btnSidebarItem" type="button">+ <span data-i18n="btnNewItem">Naya Item</span></button>
         </div>
       </aside>
@@ -170,6 +177,11 @@
                 <span class="action-tile-title" data-i18n="btnNewItem">Naya Item</span>
                 <span class="action-tile-sub" data-i18n="subNewItem">Godown mein jodein</span>
               </button>
+              <button class="action-tile action-ai" id="btnQuickScanBill" type="button">
+                <span class="action-tile-icon">📷</span>
+                <span class="action-tile-title" data-i18n="btnScanBill">Scan Bill (AI)</span>
+                <span class="action-tile-sub" data-i18n="subScanBill">Photo se auto Stock In</span>
+              </button>
             </div>
           </div>
 
@@ -214,10 +226,10 @@
 
           <div class="toolbar">
             <div class="search-box">
-              <input type="search" id="stockSearch" placeholder="Item naam, SKU ya godown jagah khojein..." />
+              <input type="search" id="stockSearch" data-i18n-placeholder="phSearchStock" placeholder="Item naam, SKU ya godown jagah khojein..." />
             </div>
             <div class="filter-group">
-              <select id="stockCategoryFilter">
+              <select id="stockCategoryFilter" aria-label="Category Filter">
                 <option value="ALL">All Categories</option>
               </select>
               <select id="stockStatusFilter">
@@ -234,6 +246,8 @@
               </select>
             </div>
           </div>
+
+          <div class="category-chip-bar" id="stockCategoryChips" aria-label="Filter by Category"></div>
 
           <!-- Desktop Table -->
           <div class="table-card desktop-only" id="stockTableWrap">
@@ -336,15 +350,29 @@
 
           <div class="toolbar">
             <div class="period-pills" role="group" aria-label="Report Period">
-              <button class="period-btn active" data-period="today" type="button">Aaj</button>
-              <button class="period-btn" data-period="7days" type="button">7 Din</button>
-              <button class="period-btn" data-period="month" type="button">Is Mahine</button>
-              <button class="period-btn" data-period="all" type="button">All Time</button>
+              <button class="period-btn active" data-period="today" data-i18n="periodToday" type="button">Aaj</button>
+              <button class="period-btn" data-period="7days" data-i18n="period7Days" type="button">7 Din</button>
+              <button class="period-btn" data-period="month" data-i18n="periodMonth" type="button">Is Mahine</button>
+              <button class="period-btn" data-period="all" data-i18n="periodAll" type="button">All Time</button>
             </div>
             <div class="filter-group">
-              <button class="btn btn-ghost btn-sm" id="btnReportCsv" type="button">⬇ Export CSV</button>
-              <button class="btn btn-ghost btn-sm" id="btnReportPrint" type="button">🖨 Print</button>
+              <select id="reportExportScope" title="Export / Print Scope">
+                <option value="GROUPED">All Categories (Grouped Category-Wise)</option>
+                <option value="SELECTED">Selected Category Only</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" id="btnReportCsv" type="button">⬇ <span data-i18n="btnDownloadExcel">Download Excel</span></button>
+              <button class="btn btn-ghost btn-sm" id="btnReportPrint" type="button">🖨 <span data-i18n="btnPrint">Print</span></button>
             </div>
+          </div>
+
+          <div class="category-chip-bar" id="reportCategoryChips" aria-label="Filter Report by Category"></div>
+
+          <!-- Category-Wise Summary Section -->
+          <div class="category-summary-card" id="categorySummarySection">
+            <div class="card-header-row">
+              <h3 class="section-heading" style="margin:0;" data-i18n="catSummaryTitle">Category-Wise Summary</h3>
+            </div>
+            <div class="category-summary-grid" id="categorySummaryGrid"></div>
           </div>
 
           <!-- Desktop Report Table -->
@@ -400,6 +428,13 @@
       <h2 id="txnModalTitle">Stock Entry</h2>
     </header>
     <div class="subpage-body">
+      <div class="scan-banner-card" id="txnScanBanner">
+        <div>
+          <strong data-i18n="scanBannerTitle">Bill Photo se Auto Stock In?</strong>
+          <small data-i18n="scanBannerSub">AI Bill Scan se saare items ek saath add karein</small>
+        </div>
+        <button type="button" class="btn btn-ai btn-sm" id="btnTxnScanBill">📷 <span data-i18n="btnScanBill">Scan Bill (AI)</span></button>
+      </div>
       <form id="txnForm" class="subpage-card">
         <div class="type-switch" role="group" aria-label="Transaction Type">
           <button type="button" class="type-btn active-in" id="switchIn">+ Maal Aaya (Stock In)</button>
@@ -484,17 +519,18 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="itemCategory">Category</label>
-            <input type="text" id="itemCategory" list="categorySuggestions" placeholder="e.g. Ration, Hardware, Cloth" />
-            <datalist id="categorySuggestions">
-              <option value="Ration &amp; Grains"></option>
-              <option value="Oil &amp; Ghee"></option>
-              <option value="Beverages"></option>
-              <option value="Pulses"></option>
-              <option value="Hardware"></option>
-              <option value="Electronics"></option>
-              <option value="General"></option>
-            </datalist>
+            <label for="itemCategorySelect" data-i18n="lblCategory">Category</label>
+            <select id="itemCategorySelect">
+              <option value="Kirana / Grains">Kirana / Grains</option>
+              <option value="Oil &amp; Ghee">Oil &amp; Ghee</option>
+              <option value="Masala &amp; Spices">Masala &amp; Spices</option>
+              <option value="Cold Drinks &amp; Beverages">Cold Drinks &amp; Beverages</option>
+              <option value="Snacks &amp; Biscuits">Snacks &amp; Biscuits</option>
+              <option value="Personal &amp; Home Care">Personal &amp; Home Care</option>
+              <option value="General">General</option>
+              <option value="__custom__">+ Custom Category...</option>
+            </select>
+            <input type="text" id="itemCategoryCustom" class="hidden" style="margin-top:8px;" placeholder="Custom category naam likhein..." />
           </div>
         </div>
 
@@ -541,6 +577,61 @@
     </div>
   </section>
 
+  <!-- DEDICATED FULL-SCREEN PAGE: AI BILL SCAN -->
+  <section class="fullscreen-page hidden" id="scanBillPage" role="dialog" aria-modal="true" aria-labelledby="scanBillTitle">
+    <header class="subpage-header">
+      <button class="back-btn" id="btnCloseScanPage" type="button" aria-label="Back">←</button>
+      <h2 id="scanBillTitle" data-i18n="btnScanBill">Scan Bill (AI)</h2>
+    </header>
+    <div class="subpage-body">
+      <div class="subpage-card scan-card-wide">
+        <div class="scan-intro">
+          <h3 data-i18n="scanPageHeading">Bill / Parchi Photo se Automatic Stock In</h3>
+          <p class="field-hint" data-i18n="scanPageSub">Supplier bill ki photo kheenchein ya gallery se select karein. AI sabhi items, quantity aur rate read kar lega.</p>
+        </div>
+
+        <div class="scan-upload-grid">
+          <button type="button" class="btn btn-ai" id="btnScanCamera">📷 <span data-i18n="btnTakePhoto">Take Photo (Camera)</span></button>
+          <button type="button" class="btn btn-primary" id="btnScanGallery">🖼️ <span data-i18n="btnUploadBill">Upload Bill Image</span></button>
+          <input type="file" id="scanCameraInput" accept="image/*" capture="environment" hidden />
+          <input type="file" id="scanGalleryInput" accept="image/*" hidden />
+        </div>
+
+        <div class="scan-preview-strip hidden" id="scanImagePreviewWrap">
+          <img id="scanImagePreview" alt="Bill preview" />
+          <div class="scan-status-box" id="scanStatusText">Ready</div>
+        </div>
+
+        <div class="form-error hidden" id="scanError"></div>
+
+        <div class="hidden" id="scanResultsSection">
+          <div class="form-row" style="margin-top: 12px;">
+            <div class="form-group">
+              <label for="scanSupplierInput" data-i18n="lblSupplier">Supplier / Party Name</label>
+              <input type="text" id="scanSupplierInput" placeholder="e.g. Mahalaxmi Distributors" />
+            </div>
+            <div class="form-group">
+              <label for="scanBillNoInput">Bill No. / Note</label>
+              <input type="text" id="scanBillNoInput" placeholder="e.g. Bill #204" />
+            </div>
+          </div>
+
+          <div class="scan-results-header">
+            <strong data-i18n="scanEditHint">Items check ya edit karein (Naye items auto-create honge):</strong>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnAddScanRow">+ Add Row</button>
+          </div>
+
+          <div class="scan-rows-list" id="scanItemsList"></div>
+
+          <div class="subpage-actions">
+            <button type="button" class="btn btn-ghost" data-close-page="scanBillPage">Cancel</button>
+            <button type="button" class="btn btn-in" id="btnConfirmScanItems">✓ <span data-i18n="btnConfirmScanAll">Confirm &amp; Add All to Stock</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- MORE DRAWER / BOTTOM SHEET -->
   <div class="sheet-backdrop hidden" id="moreSheet" role="dialog" aria-modal="true" aria-label="Account and App Menu">
     <div class="sheet-panel">
@@ -560,27 +651,35 @@
       <div class="sheet-sync-pill" id="sheetSyncStatus">☁️ Synced to Google Drive</div>
 
       <div class="sheet-menu-list">
+        <button class="sheet-item sheet-item-highlight" type="button" id="btnAppDemo">
+          <span class="sheet-item-icon">🎓</span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuDemoTitle">App Demo &amp; Guide</strong>
+            <small data-i18n="menuDemoSub">5 aasaan steps mein poori app samjhein</small>
+          </span>
+        </button>
+
         <button class="sheet-item" type="button" id="btnPhoneSync">
           <span class="sheet-item-icon">📱</span>
           <span class="sheet-item-text">
-            <strong>Phone Sync</strong>
-            <small>Android &amp; iOS par auto-sync karein</small>
+            <strong data-i18n="menuPhoneSync">Phone Sync</strong>
+            <small data-i18n="menuPhoneSyncSub">Android &amp; iOS par auto-sync karein</small>
           </span>
         </button>
 
         <button class="sheet-item" type="button" id="btnLangToggle">
           <span class="sheet-item-icon">🌐</span>
           <span class="sheet-item-text">
-            <strong>Language Switch</strong>
-            <small id="sheetLangValue">Hinglish (tap for English)</small>
+            <strong data-i18n="menuLangTitle">Language Switch</strong>
+            <small id="sheetLangValue">Hinglish (tap for हिंदी)</small>
           </span>
         </button>
 
         <button class="sheet-item hidden" type="button" id="btnInstallApp">
           <span class="sheet-item-icon">📲</span>
           <span class="sheet-item-text">
-            <strong>Install App</strong>
-            <small>Home screen par app install karein</small>
+            <strong data-i18n="menuInstallTitle">Install App</strong>
+            <small data-i18n="menuInstallSub">Home screen par app install karein</small>
           </span>
         </button>
 
@@ -588,37 +687,49 @@
 
         <button class="sheet-item" type="button" id="btnLoadDemo">
           <span class="sheet-item-icon">✨</span>
-          <span class="sheet-item-text"><strong>Load Sample Godown Data</strong></span>
+          <span class="sheet-item-text"><strong data-i18n="menuSampleData">Load Sample Godown Data</strong></span>
         </button>
 
         <button class="sheet-item" type="button" id="btnExportStockCsv">
-          <span class="sheet-item-icon">📄</span>
-          <span class="sheet-item-text"><strong>Export Stock Sheet (CSV)</strong></span>
+          <span class="sheet-item-icon">📊</span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuDownloadStock">Download Stock Sheet (Excel)</strong>
+            <small data-i18n="menuDownloadStockSub">Saare stock ki list download karein</small>
+          </span>
         </button>
 
         <button class="sheet-item" type="button" id="btnExportLedgerCsv">
           <span class="sheet-item-icon">📑</span>
-          <span class="sheet-item-text"><strong>Export Full Ledger (CSV)</strong></span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuDownloadLedger">Download Full Hisaab (Excel)</strong>
+            <small data-i18n="menuDownloadLedgerSub">Aaya-Bika ka poora record</small>
+          </span>
         </button>
 
         <button class="sheet-item" type="button" id="btnBackupJson">
           <span class="sheet-item-icon">💾</span>
-          <span class="sheet-item-text"><strong>Download Backup (JSON)</strong></span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuSaveBackup">Save Full Backup File</strong>
+            <small data-i18n="menuSaveBackupSub">Phone mein safe backup rakhein</small>
+          </span>
         </button>
 
         <button class="sheet-item" type="button" id="btnRestoreJson">
           <span class="sheet-item-icon">📥</span>
-          <span class="sheet-item-text"><strong>Restore Backup (JSON)</strong></span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuRestoreBackup">Restore Backup File</strong>
+            <small data-i18n="menuRestoreBackupSub">Purana backup wapas load karein</small>
+          </span>
         </button>
 
         <button class="sheet-item" type="button" id="btnPrintStock">
           <span class="sheet-item-icon">🖨️</span>
-          <span class="sheet-item-text"><strong>Print Report</strong></span>
+          <span class="sheet-item-text"><strong data-i18n="menuPrintReport">Print Report</strong></span>
         </button>
 
         <button class="sheet-item sheet-danger" type="button" id="btnResetAll">
           <span class="sheet-item-icon">🗑️</span>
-          <span class="sheet-item-text"><strong>Clear All Data</strong></span>
+          <span class="sheet-item-text"><strong data-i18n="menuClearAll">Clear All Data</strong></span>
         </button>
 
         <div class="sheet-divider"></div>
@@ -626,8 +737,8 @@
         <button class="sheet-item sheet-logout" type="button" id="btnLogout">
           <span class="sheet-item-icon">🚪</span>
           <span class="sheet-item-text">
-            <strong>Logout</strong>
-            <small>Google account se sign out karein</small>
+            <strong data-i18n="menuLogout">Logout</strong>
+            <small data-i18n="menuLogoutSub">Google account se sign out karein</small>
           </span>
         </button>
       </div>
@@ -706,6 +817,48 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-primary" data-close="installModal">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FIRST-TIME WELCOME DEMO PROMPT -->
+  <div class="modal-backdrop hidden" id="welcomeDemoModal" role="dialog" aria-modal="true" aria-labelledby="welcomeDemoTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="welcomeDemoTitle" data-i18n="welcomeTitle">Welcome to Godown Hisaab! 🎉</h2>
+        <button class="modal-close" id="btnSkipWelcomeX" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0; font-size:0.92rem; color:var(--text);" data-i18n="welcomeBody">
+          Sirf 30 second mein dekhein ki aap apna godown stock, AI bill scan, aur Google Drive cloud sync kaise use kar sakte hain.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnSkipWelcomeDemo" data-i18n="btnSkip">Skip</button>
+        <button type="button" class="btn btn-primary" id="btnStartWelcomeDemo" data-i18n="btnStartDemo">Start 30-Sec Demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: 5-STEP INTERACTIVE APP DEMO & GUIDE -->
+  <div class="modal-backdrop hidden" id="demoGuideModal" role="dialog" aria-modal="true" aria-labelledby="demoStepTitle">
+    <div class="modal demo-modal">
+      <div class="modal-header">
+        <span class="demo-step-counter" id="demoStepCounter">Step 1 of 5</span>
+        <button class="modal-close" id="btnCloseDemoGuide" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body demo-body">
+        <div class="demo-icon-circle" id="demoStepIcon">📦</div>
+        <h2 class="demo-step-title" id="demoStepTitle">Add Item</h2>
+        <p class="demo-step-desc" id="demoStepDesc"></p>
+        <div class="demo-dots" id="demoStepDots"></div>
+      </div>
+      <div class="modal-footer demo-footer">
+        <button type="button" class="btn btn-ghost" id="btnDemoSkip" data-i18n="btnSkip">Skip</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-ghost" id="btnDemoBack" data-i18n="btnBack">Back</button>
+          <button type="button" class="btn btn-primary" id="btnDemoNext" data-i18n="btnNext">Next →</button>
+        </div>
       </div>
     </div>
   </div>

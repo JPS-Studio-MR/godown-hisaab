@@ -19,34 +19,29 @@
     loadOrCreateAppData,
     updateAppDataFile,
     createSyncQueue,
+    withAutoRefresh,
+    createDebouncedSync,
   } = window.DriveSync;
 
   const SESSION_STORAGE_KEY = 'godown_byod_session_v1';
   const CACHE_PREFIX = 'godown_byod_cache_v1_';
+  const PENDING_SYNC_PREFIX = 'godown_pending_sync_v1_';
+  const LAST_SYNC_KEY = 'godown_last_sync_at_v1';
+  const DEMO_SEEN_KEY = 'godown_demo_seen_v1';
+
+  const DEFAULT_CATEGORIES = [
+    'Kirana / Grains',
+    'Oil & Ghee',
+    'Masala & Spices',
+    'Cold Drinks & Beverages',
+    'Snacks & Biscuits',
+    'Personal & Home Care',
+    'General',
+  ];
+
+  const VALID_UNITS = ['Pcs', 'Kg', 'Bag', 'Bora', 'Box', 'Litre', 'Dozen', 'Packet', 'Meter'];
 
   const I18N = {
-    hinglish: {
-      navHome: 'Home',
-      navStock: 'Stock',
-      navLedger: 'Hisaab',
-      navReport: 'Reports',
-      btnStockIn: 'Maal Aaya',
-      btnStockOut: 'Maal Bika',
-      btnNewItem: 'Naya Item',
-      subStockIn: 'Stock In / Kharid',
-      subStockOut: 'Stock Out / Bikri',
-      subNewItem: 'Godown mein jodein',
-      quickActionsTitle: 'Turant Entry Karein',
-      recentActivityTitle: 'Haal Ki Entries',
-      pageStockTitle: 'Godown Stock',
-      pageLedgerTitle: 'Aaya / Bika Hisaab',
-      pageReportTitle: 'Kitna Aaya vs Bika Report',
-      kpiTotalStock: 'Total Maal',
-      kpiItemsCount: 'items',
-      kpiStockValue: 'Stock Keemat',
-      kpiTodaySummary: 'Aaj Ka Hisaab',
-      kpiLowStock: 'Low Stock',
-    },
     english: {
       navHome: 'Home',
       navStock: 'Stock',
@@ -55,9 +50,11 @@
       btnStockIn: 'Stock In',
       btnStockOut: 'Stock Out',
       btnNewItem: 'Add Item',
+      btnScanBill: 'Scan Bill (AI)',
       subStockIn: 'Purchase / Receive',
       subStockOut: 'Sale / Dispatch',
       subNewItem: 'Register product',
+      subScanBill: 'Photo to auto Stock In',
       quickActionsTitle: 'Quick Actions',
       recentActivityTitle: 'Recent Activity',
       pageStockTitle: 'Warehouse Stock',
@@ -68,24 +65,282 @@
       kpiStockValue: 'Stock Value',
       kpiTodaySummary: "Today's Summary",
       kpiLowStock: 'Low Stock',
+      periodToday: 'Today',
+      period7Days: '7 Days',
+      periodMonth: 'This Month',
+      periodAll: 'All Time',
+      btnDownloadExcel: 'Download Excel',
+      btnPrint: 'Print',
+      catSummaryTitle: 'Category-Wise Summary',
+      scanBannerTitle: 'Auto Stock In from Bill Photo?',
+      scanBannerSub: 'Use AI Bill Scan to add all items at once',
+      lblCategory: 'Category',
+      scanPageHeading: 'Automatic Stock In from Bill Photo',
+      scanPageSub: 'Take a photo or upload a bill image. AI will read all items, quantities, and purchase rates.',
+      btnTakePhoto: 'Take Photo (Camera)',
+      btnUploadBill: 'Upload Bill Image',
+      lblSupplier: 'Supplier / Party Name',
+      scanEditHint: 'Review or edit items (New items are created automatically):',
+      btnConfirmScanAll: 'Confirm & Add All to Stock',
+      menuDemoTitle: 'App Demo & Guide',
+      menuDemoSub: 'Learn the app in 5 easy steps',
+      menuPhoneSync: 'Phone Sync',
+      menuPhoneSyncSub: 'Auto-sync across Android & iOS',
+      menuLangTitle: 'Language Switch',
+      menuInstallTitle: 'Install App',
+      menuInstallSub: 'Add app to your home screen',
+      menuSampleData: 'Load Sample Godown Data',
+      menuDownloadStock: 'Download Stock Sheet (Excel)',
+      menuDownloadStockSub: 'Download your complete stock list',
+      menuDownloadLedger: 'Download Full Hisaab (Excel)',
+      menuDownloadLedgerSub: 'Complete Stock In & Out record',
+      menuSaveBackup: 'Save Full Backup File',
+      menuSaveBackupSub: 'Keep a safe backup on your phone',
+      menuRestoreBackup: 'Restore Backup File',
+      menuRestoreBackupSub: 'Load a previously saved backup',
+      menuPrintReport: 'Print Report',
+      menuClearAll: 'Clear All Data',
+      menuLogout: 'Logout',
+      menuLogoutSub: 'Sign out from Google account',
+      welcomeTitle: 'Welcome to Godown Hisaab! 🎉',
+      welcomeBody: 'Take a quick 30-second tour to see how inventory, AI bill scan, and Google Drive auto-sync work.',
+      btnSkip: 'Skip',
+      btnStartDemo: 'Start 30-Sec Demo',
+      btnBack: 'Back',
+      btnNext: 'Next →',
+      phSearchStock: 'Search item name, SKU, or location...',
+    },
+    hinglish: {
+      navHome: 'Home',
+      navStock: 'Stock',
+      navLedger: 'Hisaab',
+      navReport: 'Reports',
+      btnStockIn: 'Maal Aaya',
+      btnStockOut: 'Maal Bika',
+      btnNewItem: 'Naya Item',
+      btnScanBill: 'Scan Bill (AI)',
+      subStockIn: 'Stock In / Kharid',
+      subStockOut: 'Stock Out / Bikri',
+      subNewItem: 'Godown mein jodein',
+      subScanBill: 'Photo se auto Stock In',
+      quickActionsTitle: 'Turant Entry Karein',
+      recentActivityTitle: 'Haal Ki Entries',
+      pageStockTitle: 'Godown Stock',
+      pageLedgerTitle: 'Aaya / Bika Hisaab',
+      pageReportTitle: 'Kitna Aaya vs Bika Report',
+      kpiTotalStock: 'Total Maal',
+      kpiItemsCount: 'items',
+      kpiStockValue: 'Stock Keemat',
+      kpiTodaySummary: 'Aaj Ka Hisaab',
+      kpiLowStock: 'Low Stock',
+      periodToday: 'Aaj',
+      period7Days: '7 Din',
+      periodMonth: 'Is Mahine',
+      periodAll: 'All Time',
+      btnDownloadExcel: 'Download Excel',
+      btnPrint: 'Print',
+      catSummaryTitle: 'Category-Wise Summary',
+      scanBannerTitle: 'Bill Photo se Auto Stock In?',
+      scanBannerSub: 'AI Bill Scan se saare items ek saath add karein',
+      lblCategory: 'Category',
+      scanPageHeading: 'Bill / Parchi Photo se Automatic Stock In',
+      scanPageSub: 'Supplier bill ki photo kheenchein ya gallery se select karein. AI sabhi items, quantity aur rate read kar lega.',
+      btnTakePhoto: 'Take Photo (Camera)',
+      btnUploadBill: 'Upload Bill Image',
+      lblSupplier: 'Supplier / Party Name',
+      scanEditHint: 'Items check ya edit karein (Naye items auto-create honge):',
+      btnConfirmScanAll: 'Confirm & Add All to Stock',
+      menuDemoTitle: 'App Demo & Guide',
+      menuDemoSub: '5 aasaan steps mein poori app samjhein',
+      menuPhoneSync: 'Phone Sync',
+      menuPhoneSyncSub: 'Android & iOS par auto-sync karein',
+      menuLangTitle: 'Language Switch',
+      menuInstallTitle: 'Install App',
+      menuInstallSub: 'Home screen par app install karein',
+      menuSampleData: 'Load Sample Godown Data',
+      menuDownloadStock: 'Download Stock Sheet (Excel)',
+      menuDownloadStockSub: 'Saare stock ki list download karein',
+      menuDownloadLedger: 'Download Full Hisaab (Excel)',
+      menuDownloadLedgerSub: 'Aaya-Bika ka poora record',
+      menuSaveBackup: 'Save Full Backup File',
+      menuSaveBackupSub: 'Phone mein safe backup rakhein',
+      menuRestoreBackup: 'Restore Backup File',
+      menuRestoreBackupSub: 'Purana backup wapas load karein',
+      menuPrintReport: 'Print Report',
+      menuClearAll: 'Clear All Data',
+      menuLogout: 'Logout',
+      menuLogoutSub: 'Google account se sign out karein',
+      welcomeTitle: 'Welcome to Godown Hisaab! 🎉',
+      welcomeBody: 'Sirf 30 second mein dekhein ki aap apna godown stock, AI bill scan, aur Google Drive cloud sync kaise use kar sakte hain.',
+      btnSkip: 'Skip',
+      btnStartDemo: 'Start 30-Sec Demo',
+      btnBack: 'Back',
+      btnNext: 'Next →',
+      phSearchStock: 'Item naam, SKU ya godown jagah khojein...',
+    },
+    hindi: {
+      navHome: 'होम',
+      navStock: 'स्टॉक',
+      navLedger: 'हिसाब',
+      navReport: 'रिपोर्ट्स',
+      btnStockIn: 'माल आया',
+      btnStockOut: 'माल बिका',
+      btnNewItem: 'नया आइटम',
+      btnScanBill: 'बिल स्कैन (AI)',
+      subStockIn: 'स्टॉक इन / खरीद',
+      subStockOut: 'स्टॉक आउट / बिक्री',
+      subNewItem: 'गोदाम में जोड़ें',
+      subScanBill: 'फोटो से ऑटो स्टॉक इन',
+      quickActionsTitle: 'तुरंत एंट्री करें',
+      recentActivityTitle: 'हाल की एंट्रीज़',
+      pageStockTitle: 'गोदाम स्टॉक',
+      pageLedgerTitle: 'आया / बिका हिसाब',
+      pageReportTitle: 'आया बनाम बिका रिपोर्ट',
+      kpiTotalStock: 'कुल माल',
+      kpiItemsCount: 'आइटम',
+      kpiStockValue: 'स्टॉक कीमत',
+      kpiTodaySummary: 'आज का हिसाब',
+      kpiLowStock: 'कम स्टॉक',
+      periodToday: 'आज',
+      period7Days: '7 दिन',
+      periodMonth: 'इस महीने',
+      periodAll: 'कुल समय',
+      btnDownloadExcel: 'एक्सेल डाउनलोड',
+      btnPrint: 'प्रिंट',
+      catSummaryTitle: 'कैटेगरी-वाइज सारांश',
+      scanBannerTitle: 'बिल फोटो से ऑटो स्टॉक इन?',
+      scanBannerSub: 'AI बिल स्कैन से सभी आइटम एक साथ जोड़ें',
+      lblCategory: 'कैटेगरी',
+      scanPageHeading: 'बिल / पर्ची फोटो से ऑटोमैटिक स्टॉक इन',
+      scanPageSub: 'सप्लायर बिल की फोटो खींचें या गैलरी से चुनें। AI सभी आइटम, मात्रा और दर पढ़ लेगा।',
+      btnTakePhoto: 'फोटो लें (कैमरा)',
+      btnUploadBill: 'बिल फोटो अपलोड करें',
+      lblSupplier: 'सप्लायर / पार्टी का नाम',
+      scanEditHint: 'आइटम जांचें या बदलें (नए आइटम अपने आप बन जाएंगे):',
+      btnConfirmScanAll: 'कन्फर्म करें और सभी स्टॉक में जोड़ें',
+      menuDemoTitle: 'ऐप डेमो और गाइड',
+      menuDemoSub: '5 आसान चरणों में पूरा ऐप समझें',
+      menuPhoneSync: 'फोन सिंक',
+      menuPhoneSyncSub: 'Android और iOS पर ऑटो-सिंक करें',
+      menuLangTitle: 'भाषा बदलें',
+      menuInstallTitle: 'ऐप इंस्टॉल करें',
+      menuInstallSub: 'होम स्क्रीन पर ऐप जोड़ें',
+      menuSampleData: 'सैंपल गोदाम डेटा लोड करें',
+      menuDownloadStock: 'स्टॉक शीट डाउनलोड (Excel)',
+      menuDownloadStockSub: 'सारे स्टॉक की सूची डाउनलोड करें',
+      menuDownloadLedger: 'पूरा हिसाब डाउनलोड (Excel)',
+      menuDownloadLedgerSub: 'आया-बिका का पूरा रिकॉर्ड',
+      menuSaveBackup: 'बैकअप फाइल सेव करें',
+      menuSaveBackupSub: 'फोन में सुरक्षित बैकअप रखें',
+      menuRestoreBackup: 'बैकअप फाइल वापस लोड करें',
+      menuRestoreBackupSub: 'पुराना बैकअप वापस लाएं',
+      menuPrintReport: 'रिपोर्ट प्रिंट करें',
+      menuClearAll: 'सारा डेटा साफ करें',
+      menuLogout: 'लॉगआउट',
+      menuLogoutSub: 'Google खाते से साइन आउट करें',
+      welcomeTitle: 'गोदाम हिसाब में स्वागत है! 🎉',
+      welcomeBody: 'सिर्फ 30 सेकंड में जानें कि आप अपना गोदाम स्टॉक, AI बिल स्कैन और Google Drive ऑटो-सिंक कैसे इस्तेमाल कर सकते हैं।',
+      btnSkip: 'छोड़ें',
+      btnStartDemo: '30-सेकंड डेमो शुरू करें',
+      btnBack: 'पीछे',
+      btnNext: 'अगला →',
+      phSearchStock: 'आइटम नाम, SKU या गोदाम जगह खोजें...',
     },
   };
 
+  const DEMO_STEPS = [
+    {
+      icon: '📦',
+      title: {
+        english: '1. Add Item',
+        hinglish: '1. Add Item (Naya Maal Jodein)',
+        hindi: '1. आइटम जोड़ें (Add Item)',
+      },
+      desc: {
+        english: 'Tap "+ Add Item" to enter your product name, unit (Kg/Pcs/Box), category, opening stock, and purchase/selling rates.',
+        hinglish: '"+ Naya Item" dabakar product naam, unit (Kg/Pcs/Box), category, opening stock aur kharid/bikri rate add karein.',
+        hindi: '"+ नया आइटम" दबाकर प्रोडक्ट का नाम, यूनिट (Kg/Pcs/Box), कैटेगरी, शुरुआती स्टॉक और खरीद/बिक्री दर जोड़ें।',
+      },
+    },
+    {
+      icon: '📷',
+      title: {
+        english: '2. Stock In & AI Bill Scan',
+        hinglish: '2. Stock In & AI Bill Scan',
+        hindi: '2. स्टॉक इन और AI बिल स्कैन',
+      },
+      desc: {
+        english: 'Record incoming stock manually or tap "Scan Bill (AI)" to snap a photo of a supplier bill — AI reads all items into Stock In automatically.',
+        hinglish: 'Naya maal aane par manual entry karein ya "Scan Bill (AI)" se supplier bill ki photo lein — AI sabhi items auto-read karke Stock In kar dega.',
+        hindi: 'नया माल आने पर मैन्युअल एंट्री करें या "बिल स्कैन (AI)" से बिल की फोटो लें — AI सभी आइटम पढ़कर अपने आप स्टॉक में जोड़ देगा।',
+      },
+    },
+    {
+      icon: '🚚',
+      title: {
+        english: '3. Stock Out (Sales / Dispatch)',
+        hinglish: '3. Stock Out (Maal Bika / Dispatch)',
+        hindi: '3. स्टॉक आउट (माल बिका)',
+      },
+      desc: {
+        english: 'Tap "− Stock Out" whenever goods are sold or dispatched. Godown balance updates live with built-in oversell protection.',
+        hinglish: 'Maal bikne ya dispatch hone par "− Maal Bika" dabayein. Godown stock balance live update hota hai aur kam stock hone par alert milta hai.',
+        hindi: 'माल बिकने पर "− माल बिका" दबाएं। गोदाम का बैलेंस तुरंत अपडेट होता है और स्टॉक खत्म होने से पहले अलर्ट मिलता है।',
+      },
+    },
+    {
+      icon: '📊',
+      title: {
+        english: '4. Reports & Excel Export',
+        hinglish: '4. Reports & Excel Export',
+        hindi: '4. रिपोर्ट्स और एक्सेल एक्सपोर्ट',
+      },
+      desc: {
+        english: 'Open the Reports tab to inspect Category-Wise Summary, filter by category, and download grouped or single-category Excel sheets.',
+        hinglish: 'Reports tab mein Category-Wise Summary dekhein, category filter lagayein, aur grouped ya single category Excel sheet download karein.',
+        hindi: 'रिपोर्ट्स टैब में कैटेगरी-वाइज सारांश देखें, कैटेगरी फ़िल्टर लगाएं और ग्रुप या सिंगल कैटेगरी एक्सेल रिपोर्ट डाउनलोड करें।',
+      },
+    },
+    {
+      icon: '☁️',
+      title: {
+        english: '5. Auto Cloud Sync',
+        hinglish: '5. Auto Cloud Sync (Google Drive)',
+        hindi: '5. ऑटो क्लाउड सिंक (Google Drive)',
+      },
+      desc: {
+        english: 'Every change auto-syncs silently to your private Google Drive in 2 seconds. Even offline changes sync automatically once internet returns!',
+        hinglish: 'Har entry ke 2 second baad data silently aapke Google Drive par auto-sync ho jata hai. Offline changes bhi internet aate hi sync ho jate hain!',
+        hindi: 'हर एंट्री के 2 सेकंड बाद डेटा चुपचाप आपके Google Drive में सेव हो जाता है। इंटरनेट आने पर ऑफलाइन बदलाव भी अपने आप सिंक हो जाते हैं!',
+      },
+    },
+  ];
+
   let state = { items: [], transactions: [], updatedAt: '' };
   let googleClientId = '';
+  let offlineAuthEnabled = false;
+  let aiScanEnabled = false;
+  let hasRefreshToken = false;
   let tokenClient = null;
   let accessToken = '';
   let tokenExpiresAt = 0;
+  let refreshPromise = null;
   let currentUser = null;
   let driveFileId = '';
   let driveModifiedTime = '';
+  let lastSyncAt = Number(localStorage.getItem(LAST_SYNC_KEY) || 0);
   let deferredInstallPrompt = null;
-  let currentLang = localStorage.getItem('godown_lang') || 'hinglish';
+  let currentLang = ['english', 'hinglish', 'hindi'].includes(localStorage.getItem('godown_lang'))
+    ? localStorage.getItem('godown_lang')
+    : 'hinglish';
   let activePage = 'home';
   let reportPeriod = 'today';
+  let reportCategoryFilter = 'ALL';
   let txnModalType = 'IN';
   let confirmCallback = null;
   let pollTimer = null;
+  let demoStepIdx = 0;
+  let scanDraftRows = [];
 
   const $ = (id) => document.getElementById(id);
 
@@ -106,6 +361,15 @@
     return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   }
 
+  function fmtSyncTime(ts) {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  }
+
   function esc(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -122,11 +386,33 @@
     setTimeout(() => el.remove(), 3500);
   }
 
-  // --- Local Cache & Session ---
+  // --- Local Cache, Pending Queue & Session ---
 
   function cacheKeyForUser(user) {
     const uid = user?.sub || user?.email || 'default';
     return `${CACHE_PREFIX}${uid}`;
+  }
+
+  function pendingKeyForUser(user) {
+    const uid = user?.sub || user?.email || 'default';
+    return `${PENDING_SYNC_PREFIX}${uid}`;
+  }
+
+  function markPendingSync(flag) {
+    if (!currentUser) return;
+    try {
+      if (flag) localStorage.setItem(pendingKeyForUser(currentUser), '1');
+      else localStorage.removeItem(pendingKeyForUser(currentUser));
+    } catch {}
+  }
+
+  function hasPendingSync() {
+    if (!currentUser) return false;
+    try {
+      return localStorage.getItem(pendingKeyForUser(currentUser)) === '1';
+    } catch {
+      return false;
+    }
   }
 
   function saveLocalCache(user, nextState) {
@@ -177,7 +463,88 @@
     } catch {}
   }
 
-  // --- Drive Sync Status & Queue ---
+  // --- Silent Refresh & Drive Sync Status ---
+
+  async function refreshAccessTokenSilently() {
+    if (refreshPromise) return refreshPromise;
+
+    refreshPromise = (async () => {
+      if (offlineAuthEnabled) {
+        const res = await fetch('/api/auth/refresh', { method: 'POST', cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.accessToken) {
+          const err = new DriveAuthError(
+            data.revoked
+              ? 'Google Drive access revoke ho gaya hai. Kripya dubara Continue with Google karein.'
+              : data.error || 'Token refresh failed',
+            401
+          );
+          err.revoked = Boolean(data.revoked);
+          throw err;
+        }
+        accessToken = data.accessToken;
+        tokenExpiresAt = Number(data.expiresAt || Date.now() + 3500 * 1000);
+        hasRefreshToken = Boolean(data.hasRefreshToken);
+        saveSession();
+        return accessToken;
+      }
+
+      // GIS fallback: attempt silent prompt='' refresh if script is loaded
+      if (window.google?.accounts?.oauth2 && googleClientId) {
+        return new Promise((resolve, reject) => {
+          const client = window.google.accounts.oauth2.initTokenClient({
+            client_id: googleClientId,
+            scope: GOOGLE_SCOPES,
+            callback: (resp) => {
+              if (resp && resp.access_token) {
+                accessToken = resp.access_token;
+                tokenExpiresAt = Date.now() + Number(resp.expires_in || 3500) * 1000;
+                saveSession();
+                resolve(accessToken);
+              } else {
+                const err = new DriveAuthError('Google Drive session expire ho gayi hai.', 401);
+                err.revoked = true;
+                reject(err);
+              }
+            },
+            error_callback: () => {
+              const err = new DriveAuthError('Google Drive session expire ho gayi hai.', 401);
+              err.revoked = true;
+              reject(err);
+            },
+          });
+          client.requestAccessToken({ prompt: '' });
+        });
+      }
+
+      const err = new DriveAuthError('Google Drive session expire ho gayi hai.', 401);
+      err.revoked = true;
+      throw err;
+    })();
+
+    try {
+      return await refreshPromise;
+    } finally {
+      refreshPromise = null;
+    }
+  }
+
+  async function ensureFreshToken() {
+    if (!accessToken || Date.now() > Number(tokenExpiresAt || 0) - 120000) {
+      if (offlineAuthEnabled || hasRefreshToken) {
+        await refreshAccessTokenSilently();
+      }
+    }
+    return accessToken;
+  }
+
+  function driveRun(operation) {
+    return withAutoRefresh(
+      () => accessToken,
+      () => refreshAccessTokenSilently(),
+      operation
+    );
+  }
 
   function updateDriveStatus(mode, errMsg = '') {
     const pill = $('headerDriveStatus');
@@ -188,12 +555,20 @@
     pill.classList.remove('syncing', 'error');
     if (sheetStatus) sheetStatus.classList.remove('error');
 
+    const timeLabel = fmtSyncTime(lastSyncAt);
+
     if (mode === 'syncing') {
       pill.classList.add('syncing');
-      dotText.textContent = 'Syncing';
+      dotText.textContent = 'Syncing...';
       pill.title = 'Google Drive mein save ho raha hai...';
       if (sheetStatus) sheetStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
       if (modalStatus) modalStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
+    } else if (mode === 'offline') {
+      pill.classList.add('syncing');
+      dotText.textContent = 'Offline';
+      pill.title = 'Offline — changes saved locally, internet aate hi sync honge';
+      if (sheetStatus) sheetStatus.textContent = '📴 Offline · Local saved (auto-sync ready)';
+      if (modalStatus) modalStatus.textContent = '📴 Offline · Internet wapas aate hi auto-sync hoga';
     } else if (mode === 'error') {
       pill.classList.add('error');
       dotText.textContent = 'Retry';
@@ -206,25 +581,41 @@
         modalStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
       }
     } else {
-      dotText.textContent = 'Synced';
-      pill.title = 'Synced to Google Drive (appDataFolder)';
-      if (sheetStatus) sheetStatus.textContent = '☁️ Synced to Google Drive';
+      dotText.textContent = timeLabel ? `Synced · ${timeLabel}` : 'Synced';
+      pill.title = timeLabel
+        ? `Synced to Google Drive at ${timeLabel}`
+        : 'Synced to Google Drive (appDataFolder)';
+      if (sheetStatus) {
+        sheetStatus.textContent = timeLabel
+          ? `☁️ Synced · Last sync ${timeLabel}`
+          : '☁️ Synced to Google Drive';
+      }
       if (modalStatus) {
-        modalStatus.textContent = '☁️ Synced (Aapke Google Drive appDataFolder mein safe hai)';
+        modalStatus.textContent = timeLabel
+          ? `☁️ Synced at ${timeLabel} (Google Drive appDataFolder)`
+          : '☁️ Synced (Google Drive appDataFolder)';
       }
     }
   }
 
   const syncQueue = createSyncQueue(
     async (snapshot) => {
+      await ensureFreshToken();
       if (!accessToken || !driveFileId) {
-        throw new DriveAuthError('Google Drive token missing hai.');
+        const err = new DriveAuthError('Google Drive session missing hai.');
+        err.revoked = true;
+        throw err;
       }
-      const res = await updateAppDataFile(accessToken, driveFileId, snapshot);
+      const res = await driveRun((tok) => updateAppDataFile(tok, driveFileId, snapshot));
       if (res && res.modifiedTime) {
         driveModifiedTime = res.modifiedTime;
         saveSession();
       }
+      lastSyncAt = Date.now();
+      try {
+        localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
+      } catch {}
+      markPendingSync(false);
     },
     (status, err) => {
       if (status === 'syncing') {
@@ -232,44 +623,77 @@
       } else if (status === 'synced') {
         updateDriveStatus('synced');
       } else if (status === 'error') {
+        if (!navigator.onLine) {
+          markPendingSync(true);
+          updateDriveStatus('offline');
+          return;
+        }
         const msg = err?.message || 'Drive sync failed';
-        updateDriveStatus('error', msg);
-        if (err instanceof DriveAuthError) {
-          showToast('Google session expire ho gayi. Header mein Retry dabaye.', true);
-        } else {
-          showToast('Drive sync pending (local saved): ' + msg, true);
+        if (err instanceof DriveAuthError && err.revoked) {
+          updateDriveStatus('error', msg);
+          showToast('Google Drive access revoke ho gaya. Dubara login karein.', true);
+        } else if (!(err instanceof DriveAuthError)) {
+          markPendingSync(true);
+          updateDriveStatus('error', msg);
         }
       }
     }
   );
 
+  const debouncedAutoSync = createDebouncedSync((snapshot) => {
+    if (!navigator.onLine) {
+      markPendingSync(true);
+      updateDriveStatus('offline');
+      return;
+    }
+    syncQueue.enqueue(snapshot).catch(() => {});
+  }, 2000);
+
   function commitStateMutation(nextState) {
     state = normalizeState(nextState);
     saveLocalCache(currentUser, state);
+    markPendingSync(true);
     renderAll();
-    syncQueue.enqueue(state).catch(() => {});
+    if (!navigator.onLine) {
+      updateDriveStatus('offline');
+      return;
+    }
+    updateDriveStatus('syncing');
+    debouncedAutoSync.trigger(state);
   }
 
   async function syncFromDriveIfChanged() {
-    if (!currentUser || !accessToken || !driveFileId || syncQueue.isSyncing()) return;
+    if (!currentUser || !driveFileId || syncQueue.isSyncing() || !navigator.onLine) return;
     try {
-      const remoteMeta = await findAppDataFile(accessToken);
+      await ensureFreshToken();
+      if (!accessToken) return;
+
+      if (hasPendingSync()) {
+        await syncQueue.enqueue(state);
+        return;
+      }
+
+      const remoteMeta = await driveRun((tok) => findAppDataFile(tok));
       if (
         remoteMeta &&
         remoteMeta.id === driveFileId &&
         remoteMeta.modifiedTime &&
         remoteMeta.modifiedTime !== driveModifiedTime
       ) {
-        const remoteData = await downloadAppDataFile(accessToken, driveFileId);
+        const remoteData = await driveRun((tok) => downloadAppDataFile(tok, driveFileId));
         driveModifiedTime = remoteMeta.modifiedTime;
+        lastSyncAt = Date.now();
+        try {
+          localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
+        } catch {}
         state = normalizeState(remoteData);
         saveLocalCache(currentUser, state);
         saveSession();
         renderAll();
-        showToast('🔄 Google Drive se naya data sync hua!');
+        updateDriveStatus('synced');
       }
     } catch (err) {
-      if (err instanceof DriveAuthError) {
+      if (err instanceof DriveAuthError && err.revoked) {
         updateDriveStatus('error', err.message);
       }
     }
@@ -336,12 +760,15 @@
       clearInterval(pollTimer);
       pollTimer = null;
     }
+    debouncedAutoSync.cancel();
     closeMoreSheet();
     closeFullPage('txnPage');
     closeFullPage('itemPage');
+    closeFullPage('scanBillPage');
     currentUser = null;
     accessToken = '';
     tokenExpiresAt = 0;
+    hasRefreshToken = false;
     driveFileId = '';
     driveModifiedTime = '';
     state = { items: [], transactions: [], updatedAt: '' };
@@ -374,6 +801,40 @@
         syncFromDriveIfChanged();
       }
     }, 25000);
+
+    try {
+      if (!localStorage.getItem(DEMO_SEEN_KEY)) {
+        localStorage.setItem(DEMO_SEEN_KEY, '1');
+        setTimeout(() => openModal('welcomeDemoModal'), 450);
+      }
+    } catch {}
+  }
+
+  async function initializeDriveAfterAuth(profile) {
+    const cached = readLocalCache(profile);
+    if (cached) state = cached;
+
+    const driveRes = await driveRun((tok) => loadOrCreateAppData(tok));
+    driveFileId = driveRes.fileId;
+    driveModifiedTime = driveRes.modifiedTime;
+
+    if (cached && hasPendingSync()) {
+      // Flush offline edits made before reload
+      state = cached;
+      enterAppShell(profile);
+      syncQueue.enqueue(state).catch(() => {});
+      return;
+    }
+
+    state = normalizeState(driveRes.data);
+    lastSyncAt = Date.now();
+    try {
+      localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
+    } catch {}
+    saveLocalCache(profile, state);
+    saveSession();
+    enterAppShell(profile);
+    updateDriveStatus('synced');
   }
 
   async function completeGoogleLogin(tokenResponse) {
@@ -386,25 +847,9 @@
 
       loginText.textContent = 'Google Drive connect ho raha hai...';
       const profile = await fetchGoogleUserProfile(accessToken);
+      await initializeDriveAfterAuth(profile);
 
-      const cached = readLocalCache(profile);
-      if (cached) state = cached;
-
-      const driveRes = await loadOrCreateAppData(accessToken);
-      driveFileId = driveRes.fileId;
-      driveModifiedTime = driveRes.modifiedTime;
-      state = normalizeState(driveRes.data);
-
-      saveLocalCache(profile, state);
-      saveSession();
-      enterAppShell(profile);
-      updateDriveStatus('synced');
-
-      showToast(
-        driveRes.created
-          ? `✓ Swagat hai ${profile.name}! Drive mein nayi backup file ban gayi.`
-          : `✓ Swagat hai ${profile.name}! Google Drive se data load ho gaya.`
-      );
+      showToast(`✓ Swagat hai ${profile.name}! Google Drive auto-sync active hai.`);
     } catch (err) {
       showAuthGate(err.message || 'Google Drive se connect nahi ho paya.');
     } finally {
@@ -420,6 +865,15 @@
       $('authError').textContent =
         'GOOGLE_CLIENT_ID configured nahi hai. Server environment mein GOOGLE_CLIENT_ID set karein.';
       $('authError').classList.remove('hidden');
+      return;
+    }
+
+    if (offlineAuthEnabled) {
+      const loginBtn = $('btnGoogleLogin');
+      const loginText = $('btnGoogleLoginText');
+      loginBtn.disabled = true;
+      loginText.textContent = 'Google Login khul raha hai...';
+      window.location.href = '/api/auth/google/start';
       return;
     }
 
@@ -463,12 +917,61 @@
   }
 
   async function restoreSessionOnBoot() {
+    const params = new URLSearchParams(window.location.search);
+    const authErr = params.get('auth_error');
+    if (authErr) {
+      window.history.replaceState({}, '', '/');
+    }
+
     try {
       const res = await fetch('/api/config', { cache: 'no-store' });
       const cfg = await res.json().catch(() => ({}));
       googleClientId = String(cfg.googleClientId || '').trim();
+      offlineAuthEnabled = Boolean(cfg.offlineAuthEnabled);
+      aiScanEnabled = Boolean(cfg.aiScanEnabled);
     } catch {
       googleClientId = '';
+    }
+
+    if (offlineAuthEnabled) {
+      try {
+        const sessRes = await fetch('/api/auth/session', { cache: 'no-store' });
+        const sess = await sessRes.json().catch(() => ({}));
+        if (sess.authenticated && sess.user && sess.accessToken) {
+          accessToken = sess.accessToken;
+          tokenExpiresAt = Number(sess.expiresAt || Date.now() + 3000 * 1000);
+          hasRefreshToken = Boolean(sess.hasRefreshToken);
+          const stored = loadStoredSession();
+          driveFileId = stored?.driveFileId || '';
+          driveModifiedTime = stored?.driveModifiedTime || '';
+
+          const cached = readLocalCache(sess.user);
+          if (cached) state = cached;
+          enterAppShell(sess.user);
+          updateDriveStatus(navigator.onLine ? 'syncing' : 'offline');
+
+          if (navigator.onLine) {
+            try {
+              await initializeDriveAfterAuth(sess.user);
+            } catch (err) {
+              if (err instanceof DriveAuthError && err.revoked) {
+                clearStoredSession();
+                showAuthGate(err.message);
+              } else {
+                updateDriveStatus('error', err.message);
+              }
+            }
+          }
+          return;
+        }
+        if (sess.revoked) {
+          clearStoredSession();
+          showAuthGate('Google Drive access revoke ho gaya hai. Kripya dubara Continue with Google karein.');
+          return;
+        }
+      } catch {
+        // Offline fallback using local cache if available
+      }
     }
 
     const stored = loadStoredSession();
@@ -476,7 +979,7 @@
       stored &&
       stored.accessToken &&
       stored.user &&
-      Number(stored.expiresAt || 0) > Date.now() + 60000
+      (Number(stored.expiresAt || 0) > Date.now() + 60000 || !navigator.onLine)
     ) {
       accessToken = stored.accessToken;
       tokenExpiresAt = Number(stored.expiresAt);
@@ -486,29 +989,24 @@
       const cached = readLocalCache(stored.user);
       if (cached) state = cached;
       enterAppShell(stored.user);
-      updateDriveStatus('syncing');
+      updateDriveStatus(navigator.onLine ? 'syncing' : 'offline');
 
-      try {
-        const driveRes = await loadOrCreateAppData(accessToken);
-        driveFileId = driveRes.fileId;
-        driveModifiedTime = driveRes.modifiedTime;
-        state = normalizeState(driveRes.data);
-        saveLocalCache(stored.user, state);
-        saveSession();
-        renderAll();
-        updateDriveStatus('synced');
-      } catch (err) {
-        if (err instanceof DriveAuthError) {
-          clearStoredSession();
-          showAuthGate('Google session expire ho gayi hai. Kripya dubara Continue with Google karein.');
-        } else {
-          updateDriveStatus('error', err.message);
+      if (navigator.onLine) {
+        try {
+          await initializeDriveAfterAuth(stored.user);
+        } catch (err) {
+          if (err instanceof DriveAuthError && err.revoked) {
+            clearStoredSession();
+            showAuthGate('Google session expire ho gayi hai. Kripya dubara Continue with Google karein.');
+          } else {
+            updateDriveStatus('error', err.message);
+          }
         }
       }
       return;
     }
 
-    showAuthGate();
+    showAuthGate(authErr || '');
   }
 
   // --- Navigation & Drawer ---
@@ -549,19 +1047,90 @@
     $(id).classList.add('hidden');
   }
 
-  // --- Rendering ---
+  // --- 3-Way Language Switcher with Smooth Animation ---
 
-  function applyLanguage() {
+  function applyLanguage(animate = false) {
     const dict = I18N[currentLang] || I18N.hinglish;
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
       if (dict[key]) el.textContent = dict[key];
     });
-    $('sheetLangValue').textContent =
-      currentLang === 'hinglish'
-        ? 'Hinglish (tap for English)'
-        : 'English (tap for Hinglish)';
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      if (dict[key]) el.placeholder = dict[key];
+    });
+
+    const headerLabelMap = {
+      english: 'EN',
+      hinglish: 'Hinglish',
+      hindi: 'हिंदी',
+    };
+    const nextHintMap = {
+      english: 'English (tap for Hinglish)',
+      hinglish: 'Hinglish (tap for हिंदी)',
+      hindi: 'हिंदी (tap for English)',
+    };
+    if ($('headerLangLabel')) $('headerLangLabel').textContent = headerLabelMap[currentLang] || 'Hinglish';
+    if ($('sheetLangValue')) $('sheetLangValue').textContent = nextHintMap[currentLang] || '';
+
+    if (animate) {
+      const pill = $('btnHeaderLangToggle');
+      const main = document.querySelector('.main-content');
+      if (pill) {
+        pill.classList.remove('lang-flip');
+        void pill.offsetWidth;
+        pill.classList.add('lang-flip');
+      }
+      if (main) {
+        main.classList.remove('lang-fade-in');
+        void main.offsetWidth;
+        main.classList.add('lang-fade-in');
+      }
+    }
   }
+
+  function cycleLanguage() {
+    const order = ['english', 'hinglish', 'hindi'];
+    const idx = order.indexOf(currentLang);
+    currentLang = order[(idx + 1) % order.length];
+    localStorage.setItem('godown_lang', currentLang);
+    applyLanguage(true);
+    renderAll();
+  }
+
+  // --- Interactive 5-Step App Demo ---
+
+  function renderDemoStep() {
+    const step = DEMO_STEPS[demoStepIdx] || DEMO_STEPS[0];
+    const lang = currentLang === 'english' || currentLang === 'hindi' ? currentLang : 'hinglish';
+    $('demoStepCounter').textContent =
+      lang === 'hindi'
+        ? `चरण ${demoStepIdx + 1} / ${DEMO_STEPS.length}`
+        : `Step ${demoStepIdx + 1} of ${DEMO_STEPS.length}`;
+    $('demoStepIcon').textContent = step.icon;
+    $('demoStepTitle').textContent = step.title[lang];
+    $('demoStepDesc').textContent = step.desc[lang];
+    $('demoStepDots').innerHTML = DEMO_STEPS.map(
+      (_, i) => `<span class="demo-dot${i === demoStepIdx ? ' active' : ''}"></span>`
+    ).join('');
+    $('btnDemoBack').disabled = demoStepIdx === 0;
+    $('btnDemoNext').textContent =
+      demoStepIdx === DEMO_STEPS.length - 1
+        ? lang === 'hindi'
+          ? 'पूरा हुआ ✓'
+          : 'Done ✓'
+        : I18N[lang].btnNext;
+  }
+
+  function openDemoWalkthrough(startIdx = 0) {
+    closeMoreSheet();
+    closeModal('welcomeDemoModal');
+    demoStepIdx = startIdx;
+    renderDemoStep();
+    openModal('demoGuideModal');
+  }
+
+  // --- Rendering ---
 
   function getItemTotals(itemId) {
     let totalIn = 0;
@@ -606,19 +1175,32 @@
     $('kpiTotalQty').textContent = fmtNum(totalQty);
     $('kpiTotalItems').textContent = state.items.length;
     $('kpiStockValue').textContent = fmtMoney(totalBuyVal);
-    $('kpiPotentialSale').textContent = `Bikri: ${fmtMoney(totalSellVal)}`;
-    $('kpiTodayIn').textContent = `+${fmtNum(todayIn)} Aaya`;
-    $('kpiTodayOut').textContent = `−${fmtNum(todayOut)} Bika`;
-    $('kpiTodaySales').textContent = `Bikri: ${fmtMoney(todaySaleAmt)}`;
+    $('kpiPotentialSale').textContent =
+      currentLang === 'english'
+        ? `Sale Val: ${fmtMoney(totalSellVal)}`
+        : currentLang === 'hindi'
+        ? `बिक्री मूल्य: ${fmtMoney(totalSellVal)}`
+        : `Bikri: ${fmtMoney(totalSellVal)}`;
+    $('kpiTodayIn').textContent = `+${fmtNum(todayIn)} ${currentLang === 'english' ? 'In' : currentLang === 'hindi' ? 'आया' : 'Aaya'}`;
+    $('kpiTodayOut').textContent = `−${fmtNum(todayOut)} ${currentLang === 'english' ? 'Out' : currentLang === 'hindi' ? 'बिका' : 'Bika'}`;
+    $('kpiTodaySales').textContent =
+      currentLang === 'english'
+        ? `Sales: ${fmtMoney(todaySaleAmt)}`
+        : currentLang === 'hindi'
+        ? `बिक्री: ${fmtMoney(todaySaleAmt)}`
+        : `Bikri: ${fmtMoney(todaySaleAmt)}`;
 
     $('kpiLowCount').textContent = lowItems.length;
     const kpiAlertCard = $('btnKpiLowStock');
     if (lowItems.length > 0) {
       kpiAlertCard.classList.add('has-alerts');
-      $('kpiLowMeta').textContent = `${zeroCount} khatam, ${lowItems.length - zeroCount} kam`;
+      $('kpiLowMeta').textContent =
+        currentLang === 'english'
+          ? `${zeroCount} out, ${lowItems.length - zeroCount} low`
+          : `${zeroCount} khatam, ${lowItems.length - zeroCount} kam`;
     } else {
       kpiAlertCard.classList.remove('has-alerts');
-      $('kpiLowMeta').textContent = 'Sab OK hai';
+      $('kpiLowMeta').textContent = currentLang === 'english' ? 'All OK' : currentLang === 'hindi' ? 'सब ठीक है' : 'Sab OK hai';
     }
 
     const banner = $('lowStockBanner');
@@ -626,7 +1208,10 @@
       banner.classList.add('hidden');
     } else {
       banner.classList.remove('hidden');
-      $('lowStockBannerTitle').textContent = `${lowItems.length} item(s) kam ya khatam ho rahe hain!`;
+      $('lowStockBannerTitle').textContent =
+        currentLang === 'english'
+          ? `${lowItems.length} item(s) running low or out of stock!`
+          : `${lowItems.length} item(s) kam ya khatam ho rahe hain!`;
       $('lowStockChips').innerHTML = lowItems
         .slice(0, 6)
         .map(
@@ -669,14 +1254,60 @@
     }
   }
 
+  function getPresentCategories() {
+    const counts = new Map();
+    for (const it of state.items) {
+      const cat = String(it.category || 'General').trim() || 'General';
+      counts.set(cat, (counts.get(cat) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }
+
+  function renderCategoryChipsBar(containerEl, activeCat, onSelect) {
+    const entries = getPresentCategories();
+    const totalCount = state.items.length;
+    const allLabel = currentLang === 'hindi' ? `सभी (${totalCount})` : `All (${totalCount})`;
+    containerEl.innerHTML =
+      `<button type="button" class="cat-chip${activeCat === 'ALL' ? ' active' : ''}" data-cat="ALL">${allLabel}</button>` +
+      entries
+        .map(
+          ([cat, count]) =>
+            `<button type="button" class="cat-chip${activeCat === cat ? ' active' : ''}" data-cat="${esc(cat)}">${esc(
+              cat
+            )} (${count})</button>`
+        )
+        .join('');
+
+    containerEl.querySelectorAll('.cat-chip').forEach((btn) => {
+      btn.onclick = () => onSelect(btn.dataset.cat);
+    });
+  }
+
   function populateFilters() {
-    const categories = [...new Set(state.items.map((i) => i.category).filter(Boolean))].sort();
+    const categories = [...new Set(state.items.map((i) => i.category || 'General').filter(Boolean))].sort();
     const catSelect = $('stockCategoryFilter');
     const prevCat = catSelect.value;
     catSelect.innerHTML =
       '<option value="ALL">All Categories</option>' +
       categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
     if (categories.includes(prevCat)) catSelect.value = prevCat;
+    else catSelect.value = 'ALL';
+
+    if (reportCategoryFilter !== 'ALL' && !categories.includes(reportCategoryFilter)) {
+      reportCategoryFilter = 'ALL';
+    }
+
+    renderCategoryChipsBar($('stockCategoryChips'), catSelect.value, (cat) => {
+      catSelect.value = cat;
+      renderStockPage();
+      renderCategoryChipsBar($('stockCategoryChips'), cat, arguments.callee);
+    });
+
+    renderCategoryChipsBar($('reportCategoryChips'), reportCategoryFilter, (cat) => {
+      reportCategoryFilter = cat;
+      if (cat !== 'ALL') $('reportExportScope').value = 'SELECTED';
+      renderReportPage();
+    });
 
     const itemSelect = $('ledgerItemFilter');
     const prevItem = itemSelect.value;
@@ -695,6 +1326,7 @@
     $('stockTableWrap').classList.toggle('hidden', !hasItems);
     $('stockCardsList').classList.toggle('hidden', !hasItems);
     $('stockEmptyState').classList.toggle('hidden', hasItems);
+    $('stockCategoryChips').classList.toggle('hidden', !hasItems);
     if (!hasItems) return;
 
     const query = $('stockSearch').value.trim().toLowerCase();
@@ -702,15 +1334,21 @@
     const statusFilter = $('stockStatusFilter').value;
     const sortMode = $('stockSort').value;
 
+    renderCategoryChipsBar($('stockCategoryChips'), catFilter, (cat) => {
+      $('stockCategoryFilter').value = cat;
+      renderStockPage();
+    });
+
     const list = state.items.filter((it) => {
-      if (catFilter !== 'ALL' && it.category !== catFilter) return false;
+      const itemCat = String(it.category || 'General');
+      if (catFilter !== 'ALL' && itemCat !== catFilter) return false;
       const isZero = it.stock <= 0;
       const isLow = it.stock <= it.minStock;
       if (statusFilter === 'LOW' && !isLow) return false;
       if (statusFilter === 'OUT' && !isZero) return false;
       if (statusFilter === 'OK' && isLow) return false;
       if (query) {
-        const hay = `${it.name} ${it.sku} ${it.category} ${it.location}`.toLowerCase();
+        const hay = `${it.name} ${it.sku} ${itemCat} ${it.location}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -756,7 +1394,7 @@
           <tr class="${rowCls}">
             <td>
               <div class="item-title">${esc(it.name)}</div>
-              <div class="item-meta">${esc(it.category)}${it.sku ? ` · SKU: ${esc(it.sku)}` : ''}</div>
+              <div class="item-meta">${esc(it.category || 'General')}${it.sku ? ` · SKU: ${esc(it.sku)}` : ''}</div>
             </td>
             <td><span class="location-tag">${esc(it.location || 'Main Godown')}</span></td>
             <td class="num text-in"><strong>+${fmtNum(totals.totalIn)}</strong> ${esc(it.unit)}</td>
@@ -783,7 +1421,6 @@
       })
       .join('');
 
-    // Mobile Clean Item Cards
     $('stockCardsList').innerHTML = list
       .map((it) => {
         const totals = getItemTotals(it.id);
@@ -983,9 +1620,68 @@
     return '';
   }
 
-  function renderReportPage() {
+  function computeReportData(catFilter = 'ALL') {
     const startDate = getPeriodStartDate(reportPeriod);
+    const items = state.items
+      .filter((it) => catFilter === 'ALL' || String(it.category || 'General') === catFilter)
+      .slice()
+      .sort((a, b) => {
+        const catCmp = String(a.category || 'General').localeCompare(String(b.category || 'General'));
+        return catCmp !== 0 ? catCmp : a.name.localeCompare(b.name);
+      });
+
+    const catMap = new Map();
+    const rows = items.map((it) => {
+      const cat = String(it.category || 'General');
+      let pInQty = 0;
+      let pOutQty = 0;
+      let pInAmt = 0;
+      let pOutAmt = 0;
+
+      for (const t of state.transactions) {
+        if (t.itemId !== it.id) continue;
+        if (startDate && t.date < startDate) continue;
+        if (t.type === 'IN') {
+          pInQty += Number(t.qty || 0);
+          pInAmt += Number(t.total || 0);
+        } else {
+          pOutQty += Number(t.qty || 0);
+          pOutAmt += Number(t.total || 0);
+        }
+      }
+
+      const stockVal = Number(it.stock || 0) * Number(it.buyPrice || 0);
+      if (!catMap.has(cat)) {
+        catMap.set(cat, { category: cat, itemCount: 0, stockValue: 0, salesAmt: 0, purchaseAmt: 0 });
+      }
+      const sum = catMap.get(cat);
+      sum.itemCount += 1;
+      sum.stockValue += stockVal;
+      sum.salesAmt += pOutAmt;
+      sum.purchaseAmt += pInAmt;
+
+      let badge = '<span class="pill pill-in">Stock OK</span>';
+      if (it.stock <= 0) badge = '<span class="pill pill-danger">Khatam (0)</span>';
+      else if (it.stock <= it.minStock) badge = '<span class="pill pill-out">Low Stock</span>';
+
+      return { it, cat, pInQty, pOutQty, pInAmt, pOutAmt, stockVal, badge };
+    });
+
+    return {
+      rows,
+      categorySummaries: [...catMap.values()].sort((a, b) => a.category.localeCompare(b.category)),
+    };
+  }
+
+  function renderReportPage() {
+    renderCategoryChipsBar($('reportCategoryChips'), reportCategoryFilter, (cat) => {
+      reportCategoryFilter = cat;
+      if (cat !== 'ALL') $('reportExportScope').value = 'SELECTED';
+      renderReportPage();
+    });
+
     if (state.items.length === 0) {
+      $('categorySummarySection').classList.add('hidden');
       $('reportTableBody').innerHTML = `
         <tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">
           Report dekhne ke liye pehle items add karein.
@@ -994,58 +1690,61 @@
       return;
     }
 
-    const rowsData = state.items
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((it) => {
-        let pInQty = 0;
-        let pOutQty = 0;
-        let pInAmt = 0;
-        let pOutAmt = 0;
-
-        for (const t of state.transactions) {
-          if (t.itemId !== it.id) continue;
-          if (startDate && t.date < startDate) continue;
-          if (t.type === 'IN') {
-            pInQty += Number(t.qty || 0);
-            pInAmt += Number(t.total || 0);
-          } else {
-            pOutQty += Number(t.qty || 0);
-            pOutAmt += Number(t.total || 0);
-          }
-        }
-
-        let badge = '<span class="pill pill-in">Stock OK</span>';
-        if (it.stock <= 0) badge = '<span class="pill pill-danger">Khatam (0)</span>';
-        else if (it.stock <= it.minStock) badge = '<span class="pill pill-out">Low Stock</span>';
-
-        return { it, pInQty, pOutQty, pInAmt, pOutAmt, badge };
-      });
-
-    $('reportTableBody').innerHTML = rowsData
+    // Category-Wise Summary always computes across ALL categories (or highlighted if filtered)
+    const fullSummary = computeReportData('ALL').categorySummaries;
+    $('categorySummarySection').classList.remove('hidden');
+    $('categorySummaryGrid').innerHTML = fullSummary
       .map(
-        ({ it, pInQty, pOutQty, pInAmt, pOutAmt, badge }) => `
-          <tr>
-            <td><strong>${esc(it.name)}</strong></td>
-            <td><span class="location-tag">${esc(it.location)}</span></td>
-            <td class="num text-in"><strong>+${fmtNum(pInQty)}</strong> ${esc(it.unit)}</td>
-            <td class="num text-out"><strong>−${fmtNum(pOutQty)}</strong> ${esc(it.unit)}</td>
-            <td class="num">${fmtMoney(pInAmt)}</td>
-            <td class="num">${fmtMoney(pOutAmt)}</td>
-            <td class="num"><strong>${fmtNum(it.stock)} ${esc(it.unit)}</strong></td>
-            <td>${badge}</td>
-          </tr>`
+        (s) => `
+        <div class="cat-sum-item">
+          <div class="cat-sum-title">
+            <span>${esc(s.category)}</span>
+            <span class="cat-sum-count">${s.itemCount} items</span>
+          </div>
+          <div class="cat-sum-metrics">
+            <div>Stock Value<strong>${fmtMoney(s.stockValue)}</strong></div>
+            <div>Bikri (Sales)<strong>${fmtMoney(s.salesAmt)}</strong></div>
+          </div>
+        </div>`
       )
       .join('');
 
+    const { rows: rowsData } = computeReportData(reportCategoryFilter);
+    const scope = $('reportExportScope').value;
+
+    let tableHtml = '';
+    let lastCat = '';
+    for (const row of rowsData) {
+      if (scope === 'GROUPED' && reportCategoryFilter === 'ALL' && row.cat !== lastCat) {
+        lastCat = row.cat;
+        tableHtml += `
+          <tr class="report-cat-group-row">
+            <td colspan="8">📂 Category: ${esc(row.cat)}</td>
+          </tr>`;
+      }
+      const { it, pInQty, pOutQty, pInAmt, pOutAmt, badge } = row;
+      tableHtml += `
+        <tr>
+          <td><strong>${esc(it.name)}</strong><div class="item-meta">${esc(row.cat)}</div></td>
+          <td><span class="location-tag">${esc(it.location)}</span></td>
+          <td class="num text-in"><strong>+${fmtNum(pInQty)}</strong> ${esc(it.unit)}</td>
+          <td class="num text-out"><strong>−${fmtNum(pOutQty)}</strong> ${esc(it.unit)}</td>
+          <td class="num">${fmtMoney(pInAmt)}</td>
+          <td class="num">${fmtMoney(pOutAmt)}</td>
+          <td class="num"><strong>${fmtNum(it.stock)} ${esc(it.unit)}</strong></td>
+          <td>${badge}</td>
+        </tr>`;
+    }
+    $('reportTableBody').innerHTML = tableHtml;
+
     $('reportCardsList').innerHTML = rowsData
       .map(
-        ({ it, pInQty, pOutQty, pInAmt, pOutAmt, badge }) => `
+        ({ it, cat, pInQty, pOutQty, pInAmt, pOutAmt, badge }) => `
           <article class="m-card">
             <div class="m-card-top">
               <div>
                 <div class="m-card-title">${esc(it.name)}</div>
-                <div class="m-card-sub"><span class="location-tag">${esc(it.location)}</span></div>
+                <div class="m-card-sub"><span class="location-tag">${esc(it.location)}</span> · ${esc(cat)}</div>
               </div>
               ${badge}
             </div>
@@ -1071,7 +1770,7 @@
   }
 
   function renderAll() {
-    applyLanguage();
+    applyLanguage(false);
     renderHome();
     populateFilters();
     renderStockPage();
@@ -1086,12 +1785,9 @@
     const isIn = type === 'IN';
     $('switchIn').className = `type-btn${isIn ? ' active-in' : ''}`;
     $('switchOut').className = `type-btn${!isIn ? ' active-out' : ''}`;
-    $('txnModalTitle').textContent = isIn
-      ? 'Maal Aaya (Stock In)'
-      : 'Maal Bika (Stock Out)';
-    $('txnPartyLabel').textContent = isIn
-      ? 'Supplier / Kahan Se Aaya'
-      : 'Customer / Kisko Becha';
+    if ($('txnScanBanner')) $('txnScanBanner').classList.toggle('hidden', !isIn);
+    $('txnModalTitle').textContent = isIn ? 'Maal Aaya (Stock In)' : 'Maal Bika (Stock Out)';
+    $('txnPartyLabel').textContent = isIn ? 'Supplier / Kahan Se Aaya' : 'Customer / Kisko Becha';
     $('txnParty').placeholder = isIn ? 'e.g. ITC Distributor' : 'e.g. Sharma Kirana / Cash';
     $('txnSubmitBtn').className = `btn ${isIn ? 'btn-in' : 'btn-out'}`;
     $('txnSubmitBtn').textContent = isIn ? '+ Stock Add Karein' : '− Bikri Save Karein';
@@ -1177,6 +1873,21 @@
     setTimeout(() => $('txnQty').focus(), 40);
   }
 
+  function syncCategoryInputs(categoryVal) {
+    const sel = $('itemCategorySelect');
+    const customInput = $('itemCategoryCustom');
+    const clean = String(categoryVal || 'General').trim() || 'General';
+    if (DEFAULT_CATEGORIES.includes(clean)) {
+      sel.value = clean;
+      customInput.classList.add('hidden');
+      customInput.value = '';
+    } else {
+      sel.value = '__custom__';
+      customInput.classList.remove('hidden');
+      customInput.value = clean;
+    }
+  }
+
   function openItemPage(item = null) {
     $('itemForm').reset();
     $('itemError').classList.add('hidden');
@@ -1186,7 +1897,7 @@
       $('itemSubmitBtn').textContent = 'Update Item';
       $('itemName').value = item.name;
       $('itemUnit').value = item.unit || 'Pcs';
-      $('itemCategory').value = item.category || 'General';
+      syncCategoryInputs(item.category || 'General');
       $('itemMinStock').value = item.minStock > 0 ? item.minStock : '';
       $('itemBuyPrice').value = item.buyPrice > 0 ? item.buyPrice : '';
       $('itemSellPrice').value = item.sellPrice > 0 ? item.sellPrice : '';
@@ -1197,6 +1908,7 @@
       $('editItemId').value = '';
       $('itemModalTitle').textContent = 'Naya Item Add Karein';
       $('itemSubmitBtn').textContent = 'Save Item';
+      syncCategoryInputs('Kirana / Grains');
       $('itemMinStock').value = '';
       $('itemOpeningStock').value = '';
       $('itemBuyPrice').value = '';
@@ -1206,6 +1918,195 @@
     }
     openFullPage('itemPage');
     setTimeout(() => $('itemName').focus(), 40);
+  }
+
+  // --- AI Bill Scan Logic ---
+
+  function openScanBillPage() {
+    closeFullPage('txnPage');
+    closeMoreSheet();
+    $('scanError').classList.add('hidden');
+    $('scanResultsSection').classList.add('hidden');
+    $('scanImagePreviewWrap').classList.add('hidden');
+    scanDraftRows = [];
+    openFullPage('scanBillPage');
+  }
+
+  function readFileAsCompressedDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Image read nahi ho payi.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve({ dataUrl: String(reader.result), mimeType: file.type || 'image/jpeg' });
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          resolve({ dataUrl, mimeType: 'image/jpeg' });
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderScanRows() {
+    const listEl = $('scanItemsList');
+    if (scanDraftRows.length === 0) {
+      listEl.innerHTML = `<div class="m-empty-card">Koi item nahi hai. "+ Add Row" se manually add karein ya nayi photo scan karein.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = scanDraftRows
+      .map((row, idx) => {
+        const matched = state.items.find(
+          (it) => it.name.trim().toLowerCase() === row.itemName.trim().toLowerCase()
+        );
+        const catOptions = [...new Set([...DEFAULT_CATEGORIES, row.category || 'General'])];
+        return `
+          <div class="scan-row-card" data-scan-idx="${idx}">
+            <div class="scan-row-top">
+              <label class="scan-row-check">
+                <input type="checkbox" data-scan-field="selected" ${row.selected ? 'checked' : ''} />
+                <span>Item #${idx + 1}</span>
+                <span class="scan-match-badge ${matched ? 'existing' : 'new-item'}">
+                  ${matched ? 'Existing Stock' : 'New Item (Auto-Create)'}
+                </span>
+              </label>
+              <button type="button" class="icon-btn del" data-remove-scan="${idx}" title="Remove">✕</button>
+            </div>
+            <div class="scan-row-fields">
+              <input class="scan-field-name" type="text" data-scan-field="itemName" value="${esc(row.itemName)}" placeholder="Item Name" />
+              <select data-scan-field="category">
+                ${catOptions
+                  .map((c) => `<option value="${esc(c)}"${c === (row.category || 'General') ? ' selected' : ''}>${esc(c)}</option>`)
+                  .join('')}
+              </select>
+              <input type="number" step="any" min="0.001" data-scan-field="quantity" value="${esc(row.quantity)}" placeholder="Qty" />
+              <select data-scan-field="unit">
+                ${VALID_UNITS.map((u) => `<option value="${esc(u)}"${u === row.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}
+              </select>
+              <input type="number" step="any" min="0" data-scan-field="purchaseRate" value="${esc(row.purchaseRate)}" placeholder="Rate ₹" />
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  async function handleBillImageUpload(file) {
+    if (!file) return;
+    $('scanError').classList.add('hidden');
+    $('scanResultsSection').classList.add('hidden');
+    $('scanImagePreviewWrap').classList.remove('hidden');
+    $('scanStatusText').textContent = '🔄 AI bill padh raha hai (Gemini 2.5 Flash)...';
+
+    try {
+      const { dataUrl, mimeType } = await readFileAsCompressedDataUrl(file);
+      $('scanImagePreview').src = dataUrl;
+
+      const res = await fetch('/api/scan-bill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: dataUrl, mimeType }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || 'Bill scan fail hua.');
+      }
+
+      $('scanSupplierInput').value = json.supplierName || '';
+      $('scanBillNoInput').value = json.billNumber ? `Bill #${json.billNumber}` : '';
+
+      const items = Array.isArray(json.items) ? json.items : [];
+      scanDraftRows = items.map((it) => ({
+        selected: true,
+        itemName: it.itemName || '',
+        category: it.category || 'General',
+        quantity: it.quantity || 1,
+        unit: VALID_UNITS.includes(it.unit) ? it.unit : 'Pcs',
+        purchaseRate: it.purchaseRate || 0,
+      }));
+
+      $('scanStatusText').textContent =
+        items.length > 0
+          ? `✓ ${items.length} items bill se extract ho gaye!`
+          : 'Koi item detect nahi hua. Niche "+ Add Row" se add karein.';
+      $('scanResultsSection').classList.remove('hidden');
+      renderScanRows();
+    } catch (err) {
+      $('scanStatusText').textContent = '⚠️ Scan fail hua';
+      $('scanError').textContent = err.message || 'Bill scan nahi ho paya.';
+      $('scanError').classList.remove('hidden');
+    }
+  }
+
+  function confirmScanItemsToStock() {
+    const checked = scanDraftRows.filter((r) => r.selected && r.itemName.trim() && Number(r.quantity) > 0);
+    if (checked.length === 0) {
+      showToast('Kam se kam 1 valid item select karein!', true);
+      return;
+    }
+
+    const party = $('scanSupplierInput').value.trim();
+    const note = $('scanBillNoInput').value.trim() || 'AI Bill Scan';
+    const date = todayStr();
+    let workingState = normalizeState(state);
+    let createdCount = 0;
+
+    try {
+      for (const row of checked) {
+        const cleanName = row.itemName.trim();
+        const qty = Number(row.quantity);
+        const rate = Number(row.purchaseRate || 0);
+        let targetItem = workingState.items.find(
+          (it) => it.name.trim().toLowerCase() === cleanName.toLowerCase()
+        );
+
+        if (!targetItem) {
+          const added = addItemToState(workingState, {
+            name: cleanName,
+            unit: row.unit || 'Pcs',
+            category: row.category || 'General',
+            openingStock: 0,
+            buyPrice: rate,
+            sellPrice: rate > 0 ? Math.round(rate * 1.1 * 100) / 100 : 0,
+          });
+          workingState = added.state;
+          targetItem = added.item;
+          createdCount += 1;
+        }
+
+        const txnRes = recordTransactionInState(workingState, {
+          itemId: targetItem.id,
+          type: 'IN',
+          qty,
+          rate,
+          date,
+          party,
+          note,
+        });
+        workingState = txnRes.state;
+      }
+
+      closeFullPage('scanBillPage');
+      commitStateMutation(workingState);
+      showToast(
+        `✓ ${checked.length} items Stock In mein add ho gaye${createdCount ? ` (${createdCount} new items created)` : ''}!`
+      );
+    } catch (err) {
+      showToast(err.message || 'Stock add karne mein error aaya.', true);
+    }
   }
 
   function askConfirm(title, message, onOk) {
@@ -1259,12 +2160,23 @@
     return str;
   }
 
-  function exportStockCsv() {
+  function exportStockCsv(useReportScope = false) {
     closeMoreSheet();
+    const scope = useReportScope ? $('reportExportScope').value : 'GROUPED';
+    const selectedCat = useReportScope && scope === 'SELECTED' ? reportCategoryFilter : 'ALL';
+
+    const items = state.items
+      .filter((it) => selectedCat === 'ALL' || String(it.category || 'General') === selectedCat)
+      .slice()
+      .sort((a, b) => {
+        const catCmp = String(a.category || 'General').localeCompare(String(b.category || 'General'));
+        return catCmp !== 0 ? catCmp : a.name.localeCompare(b.name);
+      });
+
     const header = [
+      'Category',
       'Item Name',
       'SKU',
-      'Category',
       'Godown Location',
       'Unit',
       'Total Maal Aaya',
@@ -1275,26 +2187,71 @@
       'Selling Rate',
       'Stock Value',
     ];
-    const rows = state.items.map((it) => {
+
+    const lines = [header.join(',')];
+    let currentCat = '';
+    let catTotalValue = 0;
+
+    const pushCatSubtotal = () => {
+      if (currentCat && scope === 'GROUPED' && selectedCat === 'ALL') {
+        lines.push(
+          [
+            `${currentCat} Subtotal`,
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+            Math.round(catTotalValue * 100) / 100,
+          ]
+            .map(csvCell)
+            .join(',')
+        );
+      }
+    };
+
+    for (const it of items) {
+      const cat = String(it.category || 'General');
+      if (cat !== currentCat) {
+        pushCatSubtotal();
+        currentCat = cat;
+        catTotalValue = 0;
+        if (scope === 'GROUPED' && selectedCat === 'ALL') {
+          lines.push([`--- CATEGORY: ${cat} ---`].map(csvCell).join(','));
+        }
+      }
       const totals = getItemTotals(it.id);
-      return [
-        it.name,
-        it.sku,
-        it.category,
-        it.location,
-        it.unit,
-        totals.totalIn,
-        totals.totalOut,
-        it.stock,
-        it.minStock,
-        it.buyPrice,
-        it.sellPrice,
-        Math.round(it.stock * it.buyPrice * 100) / 100,
-      ].map(csvCell);
-    });
-    const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    downloadFile(`godown-stock-${todayStr()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
-    showToast('Stock sheet CSV download ho gaya!');
+      const val = Math.round(it.stock * it.buyPrice * 100) / 100;
+      catTotalValue += val;
+      lines.push(
+        [
+          cat,
+          it.name,
+          it.sku,
+          it.location,
+          it.unit,
+          totals.totalIn,
+          totals.totalOut,
+          it.stock,
+          it.minStock,
+          it.buyPrice,
+          it.sellPrice,
+          val,
+        ]
+          .map(csvCell)
+          .join(',')
+      );
+    }
+    pushCatSubtotal();
+
+    const suffix = selectedCat === 'ALL' ? 'grouped' : selectedCat.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    downloadFile(`godown-stock-${suffix}-${todayStr()}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8');
+    showToast('Stock sheet Excel file download ho gayi!');
   }
 
   function exportLedgerCsv() {
@@ -1328,8 +2285,8 @@
       ].map(csvCell)
     );
     const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    downloadFile(`godown-ledger-${todayStr()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
-    showToast('Ledger CSV download ho gaya!');
+    downloadFile(`godown-hisaab-${todayStr()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
+    showToast('Full Hisaab Excel file download ho gayi!');
   }
 
   // --- Event Wiring ---
@@ -1338,16 +2295,20 @@
     $('btnGoogleLogin').addEventListener('click', () => startGoogleOAuth('select_account'));
 
     $('headerDriveStatus').addEventListener('click', () => {
+      if (!navigator.onLine) {
+        showToast('Abhi offline hain — internet aate hi auto-sync hoga.');
+        return;
+      }
       if ($('headerDriveStatus').classList.contains('error')) {
-        if (!accessToken || Date.now() > tokenExpiresAt - 30000) {
-          startGoogleOAuth('');
-        } else {
-          syncQueue.enqueue(state).catch(() => {});
-        }
+        ensureFreshToken()
+          .then(() => syncQueue.enqueue(state))
+          .catch(() => startGoogleOAuth(''));
       } else {
         syncFromDriveIfChanged();
       }
     });
+
+    $('btnHeaderLangToggle').addEventListener('click', cycleLanguage);
 
     // More drawer / bottom sheet
     $('btnMoreMenu').addEventListener('click', openMoreSheet);
@@ -1356,15 +2317,17 @@
       if (e.target === $('moreSheet')) closeMoreSheet();
     });
 
-    $('btnLogout').addEventListener('click', () => {
+    $('btnLogout').addEventListener('click', async () => {
       const tokenToRevoke = accessToken;
       clearStoredSession();
+      if (offlineAuthEnabled) {
+        await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      }
       showAuthGate();
       if (
+        !offlineAuthEnabled &&
         tokenToRevoke &&
-        window.google &&
-        window.google.accounts &&
-        window.google.accounts.oauth2
+        window.google?.accounts?.oauth2
       ) {
         try {
           window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
@@ -1376,6 +2339,28 @@
     $('btnInstallApp').addEventListener('click', triggerInstallPrompt);
     $('btnAuthInstall').addEventListener('click', triggerInstallPrompt);
     $('btnPhoneSync').addEventListener('click', openPhoneSyncModal);
+    $('btnAppDemo').addEventListener('click', () => openDemoWalkthrough(0));
+
+    // Welcome & Demo Walkthrough modals
+    $('btnStartWelcomeDemo').addEventListener('click', () => openDemoWalkthrough(0));
+    $('btnSkipWelcomeDemo').addEventListener('click', () => closeModal('welcomeDemoModal'));
+    $('btnSkipWelcomeX').addEventListener('click', () => closeModal('welcomeDemoModal'));
+    $('btnCloseDemoGuide').addEventListener('click', () => closeModal('demoGuideModal'));
+    $('btnDemoSkip').addEventListener('click', () => closeModal('demoGuideModal'));
+    $('btnDemoBack').addEventListener('click', () => {
+      if (demoStepIdx > 0) {
+        demoStepIdx -= 1;
+        renderDemoStep();
+      }
+    });
+    $('btnDemoNext').addEventListener('click', () => {
+      if (demoStepIdx < DEMO_STEPS.length - 1) {
+        demoStepIdx += 1;
+        renderDemoStep();
+      } else {
+        closeModal('demoGuideModal');
+      }
+    });
 
     // Navigation (Sidebar + Bottom Nav)
     document.querySelectorAll('[data-nav]').forEach((btn) => {
@@ -1383,13 +2368,16 @@
     });
     $('btnViewAllLedger').addEventListener('click', () => navigateTo('ledger'));
 
-    // Quick Actions (Home, Sidebar, Stock header, Empty states)
+    // Quick Actions & AI Bill Scan triggers
     $('btnQuickIn').addEventListener('click', () => openTxnPage('IN'));
     $('btnQuickOut').addEventListener('click', () => openTxnPage('OUT'));
     $('btnAddItem').addEventListener('click', () => openItemPage());
+    $('btnQuickScanBill').addEventListener('click', openScanBillPage);
     $('btnSidebarIn').addEventListener('click', () => openTxnPage('IN'));
     $('btnSidebarOut').addEventListener('click', () => openTxnPage('OUT'));
+    $('btnSidebarScanBill').addEventListener('click', openScanBillPage);
     $('btnSidebarItem').addEventListener('click', () => openItemPage());
+    $('btnTxnScanBill').addEventListener('click', openScanBillPage);
     $('btnStockAddItem').addEventListener('click', () => openItemPage());
     $('btnEmptyAddItem').addEventListener('click', () => openItemPage());
     $('btnHomeEmptyAdd').addEventListener('click', () => openItemPage());
@@ -1397,8 +2385,70 @@
     // Dedicated full-screen page back buttons
     $('btnCloseTxnPage').addEventListener('click', () => closeFullPage('txnPage'));
     $('btnCloseItemPage').addEventListener('click', () => closeFullPage('itemPage'));
+    $('btnCloseScanPage').addEventListener('click', () => closeFullPage('scanBillPage'));
     document.querySelectorAll('[data-close-page]').forEach((btn) => {
       btn.addEventListener('click', () => closeFullPage(btn.dataset.closePage));
+    });
+
+    // AI Bill Scan controls
+    $('btnScanCamera').addEventListener('click', () => $('scanCameraInput').click());
+    $('btnScanGallery').addEventListener('click', () => $('scanGalleryInput').click());
+    $('scanCameraInput').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      handleBillImageUpload(f);
+    });
+    $('scanGalleryInput').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      handleBillImageUpload(f);
+    });
+    $('btnAddScanRow').addEventListener('click', () => {
+      scanDraftRows.push({
+        selected: true,
+        itemName: '',
+        category: 'General',
+        quantity: 1,
+        unit: 'Pcs',
+        purchaseRate: 0,
+      });
+      $('scanResultsSection').classList.remove('hidden');
+      renderScanRows();
+    });
+    $('scanItemsList').addEventListener('input', (e) => {
+      const card = e.target.closest('[data-scan-idx]');
+      if (!card) return;
+      const idx = Number(card.dataset.scanIdx);
+      const field = e.target.dataset.scanField;
+      if (!field || !scanDraftRows[idx]) return;
+      if (field === 'selected') scanDraftRows[idx].selected = e.target.checked;
+      else if (field === 'quantity' || field === 'purchaseRate') scanDraftRows[idx][field] = e.target.value;
+      else scanDraftRows[idx][field] = e.target.value;
+    });
+    $('scanItemsList').addEventListener('change', (e) => {
+      const card = e.target.closest('[data-scan-idx]');
+      if (!card) return;
+      const idx = Number(card.dataset.scanIdx);
+      const field = e.target.dataset.scanField;
+      if (!field || !scanDraftRows[idx]) return;
+      if (field === 'selected') scanDraftRows[idx].selected = e.target.checked;
+      else scanDraftRows[idx][field] = e.target.value;
+      if (field === 'itemName') renderScanRows();
+    });
+    $('scanItemsList').addEventListener('click', (e) => {
+      const remBtn = e.target.closest('[data-remove-scan]');
+      if (!remBtn) return;
+      const idx = Number(remBtn.dataset.removeScan);
+      scanDraftRows.splice(idx, 1);
+      renderScanRows();
+    });
+    $('btnConfirmScanItems').addEventListener('click', confirmScanItemsToStock);
+
+    // Item Category select + custom field toggle
+    $('itemCategorySelect').addEventListener('change', () => {
+      const isCustom = $('itemCategorySelect').value === '__custom__';
+      $('itemCategoryCustom').classList.toggle('hidden', !isCustom);
+      if (isCustom) $('itemCategoryCustom').focus();
     });
 
     // Demo Data
@@ -1423,20 +2473,19 @@
     });
 
     $('btnLangToggle').addEventListener('click', () => {
-      currentLang = currentLang === 'hinglish' ? 'english' : 'hinglish';
-      localStorage.setItem('godown_lang', currentLang);
-      applyLanguage();
+      cycleLanguage();
       closeMoreSheet();
     });
 
-    $('btnExportStockCsv').addEventListener('click', exportStockCsv);
+    $('btnExportStockCsv').addEventListener('click', () => exportStockCsv(false));
     $('btnExportLedgerCsv').addEventListener('click', exportLedgerCsv);
-    $('btnReportCsv').addEventListener('click', exportStockCsv);
+    $('btnReportCsv').addEventListener('click', () => exportStockCsv(true));
     $('btnPrintStock').addEventListener('click', () => {
       closeMoreSheet();
       window.print();
     });
     $('btnReportPrint').addEventListener('click', () => window.print());
+    $('reportExportScope').addEventListener('change', renderReportPage);
 
     $('btnBackupJson').addEventListener('click', () => {
       closeMoreSheet();
@@ -1445,7 +2494,7 @@
         JSON.stringify(state, null, 2),
         'application/json'
       );
-      showToast('Backup JSON download ho gaya!');
+      showToast('Backup file phone mein save ho gayi!');
     });
 
     $('btnRestoreJson').addEventListener('click', () => {
@@ -1472,7 +2521,7 @@
       closeMoreSheet();
       askConfirm(
         'Sabhi Data Clear Karein?',
-        'Saare items aur hisaab delete ho jayenge. Pehle JSON backup lena achha rahega!',
+        'Saare items aur hisaab delete ho jayenge. Pehle backup file save karna achha rahega!',
         () => {
           commitStateMutation({ items: [], transactions: [], updatedAt: new Date().toISOString() });
           showToast('Saara data clear ho gaya.');
@@ -1518,9 +2567,7 @@
     // Report period buttons
     document.querySelectorAll('.period-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document
-          .querySelectorAll('.period-btn')
-          .forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.period-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         reportPeriod = btn.dataset.period;
         renderReportPage();
@@ -1626,6 +2673,7 @@
         closeMoreSheet();
         closeFullPage('txnPage');
         closeFullPage('itemPage');
+        closeFullPage('scanBillPage');
       }
     });
 
@@ -1687,10 +2735,16 @@
       const sellRaw = $('itemSellPrice').value.trim();
       const openRaw = $('itemOpeningStock').value.trim();
 
+      const selCat = $('itemCategorySelect').value;
+      const category =
+        selCat === '__custom__'
+          ? $('itemCategoryCustom').value.trim() || 'General'
+          : selCat;
+
       const payload = {
         name: $('itemName').value.trim(),
         unit: $('itemUnit').value,
-        category: $('itemCategory').value.trim() || 'General',
+        category,
         minStock: minRaw === '' ? (editId ? 0 : 5) : Number(minRaw),
         buyPrice: buyRaw === '' ? 0 : Number(buyRaw),
         sellPrice: sellRaw === '' ? 0 : Number(sellRaw),
@@ -1729,6 +2783,21 @@
     deferredInstallPrompt = null;
     updateInstallButtons();
     showToast('✓ Godown Hisaab app install ho gaya!');
+  });
+
+  window.addEventListener('online', () => {
+    if (!currentUser) return;
+    if (hasPendingSync()) {
+      updateDriveStatus('syncing');
+      debouncedAutoSync.flushNow();
+      syncQueue.enqueue(state).catch(() => {});
+    } else {
+      syncFromDriveIfChanged();
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    if (currentUser) updateDriveStatus('offline');
   });
 
   document.addEventListener('visibilitychange', () => {

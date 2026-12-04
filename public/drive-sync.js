@@ -217,6 +217,67 @@
     };
   }
 
+  /**
+   * Executes a Drive API operation and transparently refreshes the access token
+   * once if a 401 DriveAuthError occurs.
+   */
+  async function withAutoRefresh(getToken, refreshTokenFn, operation) {
+    let token = getToken();
+    try {
+      return await operation(token);
+    } catch (err) {
+      if (err instanceof DriveAuthError && typeof refreshTokenFn === 'function') {
+        const nextToken = await refreshTokenFn();
+        if (nextToken) {
+          return await operation(nextToken);
+        }
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Debounces rapid state mutations (default 2000 ms) before invoking syncFn.
+   */
+  function createDebouncedSync(syncFn, delayMs = 2000) {
+    let timer = null;
+    let pendingPayload = null;
+
+    function trigger(payload) {
+      pendingPayload = payload;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        const snap = pendingPayload;
+        pendingPayload = null;
+        if (snap !== null) syncFn(snap);
+      }, delayMs);
+    }
+
+    function flushNow() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      if (pendingPayload !== null) {
+        const snap = pendingPayload;
+        pendingPayload = null;
+        return syncFn(snap);
+      }
+      return Promise.resolve();
+    }
+
+    function cancel() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      pendingPayload = null;
+    }
+
+    return { trigger, flushNow, cancel };
+  }
+
   return {
     DATA_FILE_NAME,
     DRIVE_APPDATA_SCOPE,
@@ -229,5 +290,7 @@
     updateAppDataFile,
     loadOrCreateAppData,
     createSyncQueue,
+    withAutoRefresh,
+    createDebouncedSync,
   };
 });

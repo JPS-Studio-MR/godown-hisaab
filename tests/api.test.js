@@ -225,3 +225,199 @@ test('DriveSync uses drive.appdata scope, creates missing file, loads existing f
     DriveSync.DriveAuthError
   );
 });
+
+test('Offline Google OAuth stores encrypted refresh token and silently refreshes expired access tokens', async () => {
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'godown-oauth-'));
+
+  let currentToken = 'access_v1';
+  let refreshCount = 0;
+
+  const fakeFetch = async (url, options = {}) => {
+    if (url === 'https://oauth2.googleapis.com/token') {
+      const params = new URLSearchParams(options.body);
+      const grant = params.get('grant_type');
+      if (grant === 'authorization_code') {
+        return new Response(
+          JSON.stringify({
+            access_token: 'access_v1',
+            refresh_token: 'refresh_secret_123',
+            expires_in: 1, // expires almost immediately
+          }),
+          { status: 200 }
+        );
+      }
+      if (grant === 'refresh_token') {
+        assert.equal(params.get('refresh_token'), 'refresh_secret_123');
+        refreshCount += 1;
+        if (refreshCount >= 2) {
+          return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 });
+        }
+        currentToken = 'access_v2';
+        return new Response(
+          JSON.stringify({ access_token: 'access_v2', expires_in: 3600 }),
+          { status: 200 }
+        );
+      }
+    }
+    if (url === 'https://www.googleapis.com/oauth2/v3/userinfo') {
+      return new Response(
+        JSON.stringify({ sub: 'u1', name: 'JPS Trader', email: 'jps@example.com' }),
+        { status: 200 }
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const ctx = await startTestServer({
+    googleClientId: 'cid-123',
+    googleClientSecret: 'csec-456',
+    dataDir: tmpDir,
+    fetchFn: fakeFetch,
+  });
+
+  try {
+    // 1. /api/auth/google/start includes access_type=offline and prompt=consent
+    const startRes = await fetch(`${ctx.baseUrl}/api/auth/google/start`, { redirect: 'manual' });
+    assert.equal(startRes.status, 302);
+    const loc = startRes.headers.get('location');
+    assert.ok(loc.includes('access_type=offline'));
+    assert.ok(loc.includes('prompt=consent'));
+    const stateCookie = startRes.headers.get('set-cookie').split(';')[0];
+    const stateVal = new URL(loc).searchParams.get('state');
+
+    // 2. Callback exchanges code and sets HttpOnly godown_sid cookie
+    const cbRes = await fetch(
+      `${ctx.baseUrl}/api/auth/google/callback?code=authcode_1&state=${encodeURIComponent(stateVal)}`,
+      { redirect: 'manual', headers: { Cookie: stateCookie } }
+    );
+    assert.equal(cbRes.status, 302);
+    const setCookies = cbRes.headers.getSetCookie();
+    const sidCookie = setCookies.find((c) => c.startsWith('godown_sid=')).split(';')[0];
+    assert.ok(sidCookie);
+
+    // 3. Refresh token is NOT plaintext on disk
+    const storedRaw = fs.readFileSync(path.join(tmpDir, 'oauth_sessions.json'), 'utf8');
+    assert.ok(!storedRaw.includes('refresh_secret_123'));
+
+    // 4. Session endpoint silently refreshes expiring token
+    const sessRes = await fetch(`${ctx.baseUrl}/api/auth/session`, {
+      headers: { Cookie: sidCookie },
+    });
+    const sess = await sessRes.json();
+    assert.equal(sess.authenticated, true);
+    assert.equal(sess.accessToken, 'access_v2');
+    assert.equal(sess.hasRefreshToken, true);
+    assert.equal(refreshCount, 1);
+
+    // 5. Revoked refresh token returns 401 { revoked: true }
+    const revRes = await fetch(`${ctx.baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: { Cookie: sidCookie },
+    });
+    assert.equal(revRes.status, 401);
+    const revBody = await revRes.json();
+    assert.equal(revBody.revoked, true);
+  } finally {
+    await ctx.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('/api/scan-bill extracts items via Gemini 2.5 Flash and normalizes units/categories', async () => {
+  const fakeFetch = async (url, options = {}) => {
+    assert.ok(url.includes('models/gemini-2.5-flash:generateContent'));
+    const body = JSON.parse(options.body);
+    assert.equal(body.contents[0].parts[1].inline_data.mime_type, 'image/jpeg');
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    supplierName: 'Kisan Wholesale',
+                    billNumber: '408',
+                    items: [
+                      {
+                        itemName: 'Basmati Rice 25kg',
+                        quantity: 4,
+                        unit: 'bag',
+                        purchaseRate: 1850,
+                        category: 'Kirana / Grains',
+                      },
+                      {
+                        itemName: 'Mustard Oil',
+                        quantity: 12,
+                        unit: 'ltr',
+                        purchaseRate: 145,
+                        category: 'Oil & Ghee',
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200 }
+    );
+  };
+
+  const ctx = await startTestServer({
+    geminiApiKey: 'test-gemini-key',
+    fetchFn: fakeFetch,
+  });
+
+  try {
+    const res = await fetch(`${ctx.baseUrl}/api/scan-bill`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        imageBase64: 'data:image/jpeg;base64,ZmFrZWRhdGE=',
+        mimeType: 'image/jpeg',
+      }),
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.supplierName, 'Kisan Wholesale');
+    assert.equal(data.billNumber, '408');
+    assert.equal(data.items.length, 2);
+    assert.equal(data.items[0].unit, 'Bag');
+    assert.equal(data.items[1].unit, 'Litre');
+    assert.equal(data.items[1].purchaseRate, 145);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('DriveSync withAutoRefresh retries once on 401 and createDebouncedSync coalesces rapid edits', async () => {
+  let token = 'expired';
+  let attempts = 0;
+  const result = await DriveSync.withAutoRefresh(
+    () => token,
+    async () => {
+      token = 'fresh_token';
+      return token;
+    },
+    async (tok) => {
+      attempts += 1;
+      if (tok === 'expired') throw new DriveSync.DriveAuthError('Expired', 401);
+      return 'ok:' + tok;
+    }
+  );
+  assert.equal(result, 'ok:fresh_token');
+  assert.equal(attempts, 2);
+
+  const synced = [];
+  const debouncer = DriveSync.createDebouncedSync((snap) => synced.push(snap), 40);
+  debouncer.trigger(1);
+  debouncer.trigger(2);
+  debouncer.trigger(3);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(synced, [3]);
+});

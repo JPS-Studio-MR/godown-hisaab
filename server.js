@@ -2,6 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -13,13 +14,40 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
-function sendJson(res, status, data) {
+const GOOGLE_SCOPES = [
+  'https://www.googleapis.com/auth/drive.appdata',
+  'https://www.googleapis.com/auth/userinfo.profile',
+  'https://www.googleapis.com/auth/userinfo.email',
+].join(' ');
+
+const VALID_UNITS = ['Pcs', 'Kg', 'Bag', 'Bora', 'Box', 'Litre', 'Dozen', 'Packet', 'Meter'];
+const VALID_CATEGORIES = [
+  'Kirana / Grains',
+  'Oil & Ghee',
+  'Masala & Spices',
+  'Cold Drinks & Beverages',
+  'Snacks & Biscuits',
+  'Personal & Home Care',
+  'General',
+];
+
+function sendJson(res, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...extraHeaders,
   });
   res.end(body);
+}
+
+function sendRedirect(res, location, extraHeaders = {}) {
+  res.writeHead(302, {
+    Location: location,
+    'Cache-Control': 'no-store',
+    ...extraHeaders,
+  });
+  res.end();
 }
 
 function getLanIps() {
@@ -36,72 +64,638 @@ function getLanIps() {
   return ips;
 }
 
+function parseCookies(req) {
+  const out = {};
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (key) {
+      try {
+        out[key] = decodeURIComponent(val);
+      } catch {
+        out[key] = val;
+      }
+    }
+  }
+  return out;
+}
+
+function getExternalOrigin(req) {
+  const protoHeader = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
+  const proto = protoHeader || (req.socket && req.socket.encrypted ? 'https' : 'http');
+  return `${proto}://${hostHeader}`;
+}
+
+function collectJsonBody(req, maxBytes = 15 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    let aborted = false;
+
+    req.on('data', (chunk) => {
+      if (aborted) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        aborted = true;
+        reject(Object.assign(new Error('Image ya request size bahut bada hai (max 15 MB).'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      if (aborted) return;
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('Invalid JSON payload.'), { statusCode: 400 }));
+      }
+    });
+
+    req.on('error', (err) => {
+      if (!aborted) reject(err);
+    });
+  });
+}
+
+function normalizeUnit(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  if (!val) return 'Pcs';
+  if (val.includes('kg') || val.includes('kilo')) return 'Kg';
+  if (val.includes('ltr') || val.includes('lit')) return 'Litre';
+  if (val.includes('box') || val.includes('peti') || val.includes('ctn') || val.includes('carton')) return 'Box';
+  if (val.includes('bag')) return 'Bag';
+  if (val.includes('bora') || val.includes('sack')) return 'Bora';
+  if (val.includes('doz')) return 'Dozen';
+  if (val.includes('pkt') || val.includes('pack')) return 'Packet';
+  if (val.includes('mtr') || val.includes('meter')) return 'Meter';
+  const exact = VALID_UNITS.find((u) => u.toLowerCase() === val);
+  return exact || 'Pcs';
+}
+
+function normalizeCategory(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return 'General';
+  const match = VALID_CATEGORIES.find((c) => c.toLowerCase() === val.toLowerCase());
+  return match || val;
+}
+
+function extractJsonFromGeminiText(text) {
+  const cleaned = String(text || '')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('AI bill se valid JSON read nahi kar paya. Kripya saaf photo try karein.');
+  }
+}
+
+function createSessionStore(dataDir, secretSeed) {
+  const sessionsFile = path.join(dataDir, 'oauth_sessions.json');
+  const keyFile = path.join(dataDir, '.session_key');
+  let keyBuf = null;
+
+  function ensureDir() {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+
+  function getEncryptionKey() {
+    if (keyBuf) return keyBuf;
+    if (secretSeed) {
+      keyBuf = crypto.createHash('sha256').update(String(secretSeed)).digest();
+      return keyBuf;
+    }
+    ensureDir();
+    if (fs.existsSync(keyFile)) {
+      keyBuf = Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'hex');
+      if (keyBuf.length === 32) return keyBuf;
+    }
+    keyBuf = crypto.randomBytes(32);
+    fs.writeFileSync(keyFile, keyBuf.toString('hex'), 'utf8');
+    return keyBuf;
+  }
+
+  function encryptSecret(plain) {
+    if (!plain) return '';
+    const key = getEncryptionKey();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const enc = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+  }
+
+  function decryptSecret(tokenStr) {
+    if (!tokenStr) return '';
+    const parts = String(tokenStr).split(':');
+    if (parts.length !== 3) return '';
+    try {
+      const key = getEncryptionKey();
+      const iv = Buffer.from(parts[0], 'hex');
+      const tag = Buffer.from(parts[1], 'hex');
+      const enc = Buffer.from(parts[2], 'hex');
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
+    } catch {
+      return '';
+    }
+  }
+
+  function readAll() {
+    try {
+      if (!fs.existsSync(sessionsFile)) return {};
+      const parsed = JSON.parse(fs.readFileSync(sessionsFile, 'utf8'));
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function writeAll(map) {
+    ensureDir();
+    fs.writeFileSync(sessionsFile, JSON.stringify(map, null, 2), 'utf8');
+  }
+
+  return {
+    get(sid) {
+      if (!sid) return null;
+      const all = readAll();
+      const rec = all[sid];
+      if (!rec) return null;
+      return {
+        ...rec,
+        accessToken: decryptSecret(rec.accessTokenEnc),
+        refreshToken: decryptSecret(rec.refreshTokenEnc),
+      };
+    },
+    set(sid, session) {
+      const all = readAll();
+      all[sid] = {
+        user: session.user,
+        expiresAt: Number(session.expiresAt || 0),
+        accessTokenEnc: encryptSecret(session.accessToken),
+        refreshTokenEnc: encryptSecret(session.refreshToken),
+        updatedAt: new Date().toISOString(),
+      };
+      writeAll(all);
+    },
+    delete(sid) {
+      if (!sid) return;
+      const all = readAll();
+      if (all[sid]) {
+        delete all[sid];
+        writeAll(all);
+      }
+    },
+  };
+}
+
 function createServer(options = {}) {
   const publicDir = options.publicDir || path.join(__dirname, 'public');
+  const dataDir = options.dataDir || path.join(__dirname, 'data');
+  const fetchFn = options.fetchFn || globalThis.fetch;
 
-  const server = http.createServer((req, res) => {
-    const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const pathname = reqUrl.pathname;
-    const method = req.method.toUpperCase();
+  const googleClientId = (
+    options.googleClientId !== undefined
+      ? String(options.googleClientId)
+      : String(process.env.GOOGLE_CLIENT_ID || '')
+  ).trim();
 
-    const googleClientId =
-      options.googleClientId !== undefined
-        ? String(options.googleClientId)
-        : String(process.env.GOOGLE_CLIENT_ID || '');
+  const googleClientSecret = (
+    options.googleClientSecret !== undefined
+      ? String(options.googleClientSecret)
+      : String(process.env.GOOGLE_CLIENT_SECRET || '')
+  ).trim();
 
-    if (pathname === '/api/config' && method === 'GET') {
-      return sendJson(res, 200, {
-        googleClientId: googleClientId.trim(),
-        mode: 'byod-google-drive',
-      });
+  const geminiApiKey = (
+    options.geminiApiKey !== undefined
+      ? String(options.geminiApiKey)
+      : String(process.env.GEMINI_API_KEY || '')
+  ).trim();
+
+  const sessionStore = createSessionStore(
+    dataDir,
+    options.sessionSecret || process.env.SESSION_SECRET || googleClientSecret
+  );
+
+  async function refreshSessionToken(sid, session, reqOrigin) {
+    if (!session || !session.refreshToken || !googleClientId || !googleClientSecret) {
+      return { ok: false, revoked: !session?.refreshToken, error: 'Refresh token unavailable' };
     }
 
-    if (pathname === '/api/health' && method === 'GET') {
-      return sendJson(res, 200, {
-        ok: true,
-        mode: 'byod-google-drive',
-        googleConfigured: Boolean(googleClientId.trim()),
-      });
+    const params = new URLSearchParams({
+      client_id: googleClientId,
+      client_secret: googleClientSecret,
+      refresh_token: session.refreshToken,
+      grant_type: 'refresh_token',
+    });
+
+    const tokenRes = await fetchFn('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
+
+    const tokenJson = await tokenRes.json().catch(() => ({}));
+    if (!tokenRes.ok || !tokenJson.access_token) {
+      const errCode = String(tokenJson.error || '');
+      const revoked = errCode === 'invalid_grant';
+      if (revoked) {
+        sessionStore.delete(sid);
+      }
+      return {
+        ok: false,
+        revoked,
+        error: tokenJson.error_description || tokenJson.error || `Token refresh failed (${tokenRes.status})`,
+      };
     }
 
-    if (pathname === '/api/network' && method === 'GET') {
-      const addr = server.address();
-      const port = (addr && addr.port) || Number(process.env.PORT) || 3456;
-      const ips = getLanIps();
-      return sendJson(res, 200, {
-        port,
-        ips,
-        urls: ips.map((ip) => `http://${ip}:${port}`),
-      });
-    }
+    const expiresIn = Number(tokenJson.expires_in || 3500);
+    const updated = {
+      user: session.user,
+      accessToken: tokenJson.access_token,
+      refreshToken: tokenJson.refresh_token || session.refreshToken,
+      expiresAt: Date.now() + expiresIn * 1000,
+    };
+    sessionStore.set(sid, updated);
+    return { ok: true, session: updated };
+  }
 
-    if (pathname.startsWith('/api/')) {
-      return sendJson(res, 404, { error: 'API route nahi mila.' });
-    }
+  function makeSessionCookie(sid, reqOrigin, clear = false) {
+    const isHttps = reqOrigin.startsWith('https://');
+    const parts = [
+      `godown_sid=${clear ? '' : encodeURIComponent(sid)}`,
+      'HttpOnly',
+      'Path=/',
+      'SameSite=Lax',
+      `Max-Age=${clear ? 0 : 31536000}`,
+    ];
+    if (isHttps) parts.push('Secure');
+    return parts.join('; ');
+  }
 
-    let safePath = pathname === '/' ? '/index.html' : pathname;
-    safePath = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
-    let filePath = path.join(publicDir, safePath);
+  const server = http.createServer(async (req, res) => {
+    try {
+      const reqOrigin = getExternalOrigin(req);
+      const reqUrl = new URL(req.url, reqOrigin);
+      const pathname = reqUrl.pathname;
+      const method = req.method.toUpperCase();
 
-    if (!filePath.startsWith(publicDir)) {
-      res.writeHead(403);
-      res.end('Forbidden');
-      return;
-    }
+      if (pathname === '/api/config' && method === 'GET') {
+        return sendJson(res, 200, {
+          googleClientId,
+          offlineAuthEnabled: Boolean(googleClientId && googleClientSecret),
+          aiScanEnabled: Boolean(geminiApiKey),
+          mode: 'byod-google-drive',
+        });
+      }
 
-    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-      filePath = path.join(publicDir, 'index.html');
-    }
+      if (pathname === '/api/health' && method === 'GET') {
+        return sendJson(res, 200, {
+          ok: true,
+          mode: 'byod-google-drive',
+          googleConfigured: Boolean(googleClientId),
+          offlineAuthEnabled: Boolean(googleClientId && googleClientSecret),
+          aiScanEnabled: Boolean(geminiApiKey),
+        });
+      }
 
-    const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const content = fs.readFileSync(filePath);
-    const headers = { 'Content-Type': contentType };
-    if (safePath === '/sw.js' || safePath === '\\sw.js') {
-      headers['Cache-Control'] = 'no-cache';
+      if (pathname === '/api/network' && method === 'GET') {
+        const addr = server.address();
+        const port = (addr && addr.port) || Number(process.env.PORT) || 3456;
+        const ips = getLanIps();
+        return sendJson(res, 200, {
+          port,
+          ips,
+          urls: ips.map((ip) => `http://${ip}:${port}`),
+        });
+      }
+
+      // --- Offline Google OAuth Endpoints ---
+
+      if (pathname === '/api/auth/google/start' && method === 'GET') {
+        if (!googleClientId || !googleClientSecret) {
+          return sendRedirect(res, '/?auth_error=' + encodeURIComponent('Server par GOOGLE_CLIENT_SECRET configured nahi hai.'));
+        }
+        const stateToken = crypto.randomBytes(16).toString('hex');
+        const redirectUri = `${reqOrigin}/api/auth/google/callback`;
+        const authParams = new URLSearchParams({
+          client_id: googleClientId,
+          redirect_uri: redirectUri,
+          response_type: 'code',
+          scope: GOOGLE_SCOPES,
+          access_type: 'offline',
+          prompt: 'consent',
+          include_granted_scopes: 'true',
+          state: stateToken,
+        });
+        const stateCookie = `godown_oauth_state=${stateToken}; HttpOnly; Path=/; SameSite=Lax; Max-Age=600${
+          reqOrigin.startsWith('https://') ? '; Secure' : ''
+        }`;
+        return sendRedirect(res, `https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`, {
+          'Set-Cookie': stateCookie,
+        });
+      }
+
+      if (pathname === '/api/auth/google/callback' && method === 'GET') {
+        const oauthErr = reqUrl.searchParams.get('error');
+        if (oauthErr) {
+          return sendRedirect(res, '/?auth_error=' + encodeURIComponent(`Google login cancel ya fail hua: ${oauthErr}`));
+        }
+        const code = reqUrl.searchParams.get('code') || '';
+        const returnedState = reqUrl.searchParams.get('state') || '';
+        const cookies = parseCookies(req);
+        if (!code || !returnedState || cookies.godown_oauth_state !== returnedState) {
+          return sendRedirect(res, '/?auth_error=' + encodeURIComponent('OAuth state verification fail hui. Dubara try karein.'));
+        }
+
+        const redirectUri = `${reqOrigin}/api/auth/google/callback`;
+        const tokenParams = new URLSearchParams({
+          code,
+          client_id: googleClientId,
+          client_secret: googleClientSecret,
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code',
+        });
+
+        const tokenRes = await fetchFn('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: tokenParams.toString(),
+        });
+        const tokenJson = await tokenRes.json().catch(() => ({}));
+        if (!tokenRes.ok || !tokenJson.access_token) {
+          return sendRedirect(
+            res,
+            '/?auth_error=' + encodeURIComponent(tokenJson.error_description || 'Google token exchange fail hua.')
+          );
+        }
+
+        const userRes = await fetchFn('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+        });
+        const profile = await userRes.json().catch(() => ({}));
+        const user = {
+          sub: profile.sub || profile.email || '',
+          name: profile.name || profile.email || 'Google User',
+          email: profile.email || '',
+          picture: profile.picture || '',
+        };
+
+        const sid = crypto.randomBytes(24).toString('hex');
+        const expiresIn = Number(tokenJson.expires_in || 3500);
+        sessionStore.set(sid, {
+          user,
+          accessToken: tokenJson.access_token,
+          refreshToken: tokenJson.refresh_token || '',
+          expiresAt: Date.now() + expiresIn * 1000,
+        });
+
+        const clearStateCookie = 'godown_oauth_state=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0';
+        return sendRedirect(res, '/', {
+          'Set-Cookie': [makeSessionCookie(sid, reqOrigin, false), clearStateCookie],
+        });
+      }
+
+      if (pathname === '/api/auth/session' && method === 'GET') {
+        const cookies = parseCookies(req);
+        const sid = cookies.godown_sid;
+        let session = sessionStore.get(sid);
+        if (!session) {
+          return sendJson(res, 200, { authenticated: false });
+        }
+
+        if (Date.now() > Number(session.expiresAt || 0) - 300000) {
+          const refreshed = await refreshSessionToken(sid, session, reqOrigin);
+          if (!refreshed.ok) {
+            if (refreshed.revoked) {
+              return sendJson(
+                res,
+                200,
+                { authenticated: false, revoked: true, error: refreshed.error },
+                { 'Set-Cookie': makeSessionCookie('', reqOrigin, true) }
+              );
+            }
+            // Temporary network failure — still return session if token hasn't hard-expired yet
+            if (Date.now() > Number(session.expiresAt || 0)) {
+              return sendJson(res, 200, {
+                authenticated: true,
+                user: session.user,
+                accessToken: session.accessToken,
+                expiresAt: session.expiresAt,
+                hasRefreshToken: Boolean(session.refreshToken),
+                refreshPending: true,
+              });
+            }
+          } else {
+            session = refreshed.session;
+          }
+        }
+
+        return sendJson(res, 200, {
+          authenticated: true,
+          user: session.user,
+          accessToken: session.accessToken,
+          expiresAt: session.expiresAt,
+          hasRefreshToken: Boolean(session.refreshToken),
+        });
+      }
+
+      if (pathname === '/api/auth/refresh' && method === 'POST') {
+        const cookies = parseCookies(req);
+        const sid = cookies.godown_sid;
+        const session = sessionStore.get(sid);
+        if (!session) {
+          return sendJson(res, 401, { error: 'Session nahi mila.', revoked: true });
+        }
+        const refreshed = await refreshSessionToken(sid, session, reqOrigin);
+        if (!refreshed.ok) {
+          const status = refreshed.revoked ? 401 : 502;
+          const headers = refreshed.revoked ? { 'Set-Cookie': makeSessionCookie('', reqOrigin, true) } : {};
+          return sendJson(res, status, { error: refreshed.error, revoked: Boolean(refreshed.revoked) }, headers);
+        }
+        return sendJson(res, 200, {
+          accessToken: refreshed.session.accessToken,
+          expiresAt: refreshed.session.expiresAt,
+          hasRefreshToken: Boolean(refreshed.session.refreshToken),
+        });
+      }
+
+      if (pathname === '/api/auth/logout' && method === 'POST') {
+        const cookies = parseCookies(req);
+        const sid = cookies.godown_sid;
+        const session = sessionStore.get(sid);
+        sessionStore.delete(sid);
+        if (session?.refreshToken || session?.accessToken) {
+          const revokeTok = session.refreshToken || session.accessToken;
+          fetchFn('https://oauth2.googleapis.com/revoke', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ token: revokeTok }).toString(),
+          }).catch(() => {});
+        }
+        return sendJson(res, 200, { ok: true }, { 'Set-Cookie': makeSessionCookie('', reqOrigin, true) });
+      }
+
+      // --- AI Bill Scan (Gemini 2.5 Flash) ---
+
+      if (pathname === '/api/scan-bill' && method === 'POST') {
+        if (!geminiApiKey) {
+          return sendJson(res, 503, {
+            error: 'Server par GEMINI_API_KEY set nahi hai. AI Bill Scan chalane ke liye GEMINI_API_KEY configure karein.',
+          });
+        }
+
+        const body = await collectJsonBody(req, 15 * 1024 * 1024);
+        let rawBase64 = String(body.imageBase64 || '').trim();
+        let mimeType = String(body.mimeType || 'image/jpeg').trim();
+
+        const dataUriMatch = /^data:([^;]+);base64,(.+)$/i.exec(rawBase64);
+        if (dataUriMatch) {
+          mimeType = dataUriMatch[1];
+          rawBase64 = dataUriMatch[2];
+        }
+
+        if (!rawBase64) {
+          return sendJson(res, 400, { error: 'Bill image missing hai.' });
+        }
+
+        const prompt = [
+          'You are an expert Indian wholesale/retail supplier bill and invoice OCR extractor.',
+          'Extract every purchased item from this bill image and return ONLY valid JSON in this exact format:',
+          '{',
+          '  "supplierName": "string or empty",',
+          '  "billNumber": "string or empty",',
+          '  "billDate": "YYYY-MM-DD or empty",',
+          '  "items": [',
+          '    {',
+          '      "itemName": "Clean product name",',
+          '      "quantity": 10,',
+          '      "unit": "Kg | Pcs | Box | Litre | Bag | Bora | Dozen | Packet | Meter",',
+          '      "purchaseRate": 250,',
+          '      "category": "Kirana / Grains | Oil & Ghee | Masala & Spices | Cold Drinks & Beverages | Snacks & Biscuits | Personal & Home Care | General"',
+          '    }',
+          '  ]',
+          '}',
+          'Rules: purchaseRate is the per-unit rate (if only line total is shown, divide line total by quantity). Quantity and purchaseRate must be numbers.',
+        ].join('\n');
+
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          geminiApiKey
+        )}`;
+
+        const geminiRes = await fetchFn(geminiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  {
+                    inline_data: {
+                      mime_type: mimeType,
+                      data: rawBase64,
+                    },
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+            },
+          }),
+        });
+
+        const geminiJson = await geminiRes.json().catch(() => ({}));
+        if (!geminiRes.ok) {
+          const msg = geminiJson?.error?.message || `Gemini API error (${geminiRes.status})`;
+          return sendJson(res, 502, { error: msg });
+        }
+
+        const candidateText =
+          geminiJson?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '';
+        const parsed = extractJsonFromGeminiText(candidateText);
+        const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+
+        const items = rawItems
+          .map((row) => {
+            const itemName = String(row?.itemName || row?.name || '').trim();
+            const qty = Number(row?.quantity ?? row?.qty ?? 0);
+            const rate = Number(row?.purchaseRate ?? row?.rate ?? 0);
+            return {
+              itemName,
+              quantity: Number.isFinite(qty) && qty > 0 ? Math.round(qty * 1000) / 1000 : 1,
+              unit: normalizeUnit(row?.unit),
+              purchaseRate: Number.isFinite(rate) && rate >= 0 ? Math.round(rate * 100) / 100 : 0,
+              category: normalizeCategory(row?.category),
+            };
+          })
+          .filter((it) => it.itemName.length > 0);
+
+        return sendJson(res, 200, {
+          supplierName: String(parsed?.supplierName || '').trim(),
+          billNumber: String(parsed?.billNumber || '').trim(),
+          billDate: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed?.billDate || '').trim())
+            ? String(parsed.billDate).trim()
+            : '',
+          items,
+        });
+      }
+
+      if (pathname.startsWith('/api/')) {
+        return sendJson(res, 404, { error: 'API route nahi mila.' });
+      }
+
+      let safePath = pathname === '/' ? '/index.html' : pathname;
+      safePath = path.normalize(safePath).replace(/^(\.\.[/\\])+/, '');
+      let filePath = path.join(publicDir, safePath);
+
+      if (!filePath.startsWith(publicDir)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        filePath = path.join(publicDir, 'index.html');
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const content = fs.readFileSync(filePath);
+      const headers = { 'Content-Type': contentType };
+      if (safePath === '/sw.js' || safePath === '\\sw.js') {
+        headers['Cache-Control'] = 'no-cache';
+      }
+      res.writeHead(200, headers);
+      res.end(content);
+    } catch (err) {
+      const status = err.statusCode || 500;
+      if (!res.headersSent) {
+        sendJson(res, status, { error: err.message || 'Server error' });
+      } else {
+        res.end();
+      }
     }
-    res.writeHead(200, headers);
-    res.end(content);
   });
 
   return server;
@@ -121,6 +715,14 @@ if (require.main === module) {
       `  GOOGLE_CLIENT_ID: ${
         process.env.GOOGLE_CLIENT_ID ? 'Configured' : 'NOT SET (set GOOGLE_CLIENT_ID env var)'
       }`
+    );
+    console.log(
+      `  Offline Refresh Token: ${
+        process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? 'Enabled' : 'Set GOOGLE_CLIENT_SECRET'
+      }`
+    );
+    console.log(
+      `  GEMINI_API_KEY (AI Bill Scan): ${process.env.GEMINI_API_KEY ? 'Configured' : 'NOT SET'}`
     );
   });
 }
