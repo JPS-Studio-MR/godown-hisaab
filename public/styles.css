@@ -105,37 +105,56 @@ body {
   white-space: nowrap;
 }
 
-.drive-dot-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
+.header-avatar-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
   padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: 11px;
   background: transparent;
-  border: none;
-  border-radius: 50%;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.15s ease, background-color 0.15s ease;
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s ease, border-color 0.15s ease;
 }
 
-.drive-dot-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+.header-avatar-btn:hover {
+  border-color: rgba(255, 255, 255, 0.55);
+  transform: scale(1.03);
 }
 
-.drive-dot {
-  width: 10px;
-  height: 10px;
+.header-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 9.5px;
+  object-fit: cover;
+  display: block;
+}
+
+.header-avatar-btn .brand-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 9.5px;
+}
+
+.header-avatar-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: #10b981;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.78);
+  border: 2px solid #0f172a;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.85);
   transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.drive-dot-btn.syncing .drive-dot {
+.header-avatar-btn.syncing .header-avatar-dot {
   background: #f59e0b;
-  box-shadow: 0 0 9px rgba(245, 158, 11, 0.85);
+  box-shadow: 0 0 9px rgba(245, 158, 11, 0.9);
   animation: pulseSyncDot 1.2s ease-in-out infinite;
 }
 
@@ -144,9 +163,9 @@ body {
   50% { opacity: 0.45; transform: scale(1.22); }
 }
 
-.drive-dot-btn.error .drive-dot {
+.header-avatar-btn.error .header-avatar-dot {
   background: #ef4444;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.78);
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
   animation: none;
 }
 
@@ -1349,6 +1368,44 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sheet-backdrop.sheet-left {
+  justify-content: flex-start;
+}
+
+.sheet-tools-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acct-sync-card {
+  background: var(--in-bg);
+  color: var(--in);
+  border: 1px solid var(--in-border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.acct-sync-card.error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.acct-sync-text {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
 .sheet-sync-pill {

@@ -71,17 +71,18 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="topbar-left">
-          <div class="brand-logo" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
-              <path d="m3.3 7 8.7 5 8.7-5"/>
-              <path d="M12 22V12"/>
-            </svg>
-          </div>
-          <h1 class="brand-title">Godown Hisaab</h1>
-          <button type="button" class="drive-dot-btn" id="headerDriveStatus" title="Google Drive Synced" aria-label="Google Drive Sync Status">
-            <span class="drive-dot" id="headerDriveDot"></span>
+          <button type="button" class="header-avatar-btn" id="btnAccountProfile" title="Account &amp; Business Profile" aria-label="Account and Business Profile" aria-expanded="false">
+            <img id="headerAvatarImg" class="header-avatar-img hidden" alt="User profile" referrerpolicy="no-referrer" />
+            <span id="headerAvatarFallback" class="brand-logo" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/>
+                <path d="m3.3 7 8.7 5 8.7-5"/>
+                <path d="M12 22V12"/>
+              </svg>
+            </span>
+            <span class="header-avatar-dot" id="headerDriveDot" aria-hidden="true"></span>
           </button>
+          <h1 class="brand-title">Godown Hisaab</h1>
         </div>
 
         <div class="topbar-right">
@@ -656,34 +657,29 @@
     </div>
   </section>
 
-  <!-- MORE DRAWER / BOTTOM SHEET -->
-  <div class="sheet-backdrop hidden" id="moreSheet" role="dialog" aria-modal="true" aria-label="Account and App Menu">
+  <!-- ACCOUNT & BUSINESS PROFILE DRAWER (TOP-LEFT AVATAR) -->
+  <div class="sheet-backdrop sheet-left hidden" id="accountSheet" role="dialog" aria-modal="true" aria-label="Account and Business Profile">
     <div class="sheet-panel">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <div class="sheet-user-card">
-          <img id="sheetUserAvatar" class="sheet-avatar hidden" alt="User avatar" referrerpolicy="no-referrer" />
-          <div id="sheetUserInitial" class="sheet-initial">G</div>
+          <img id="acctUserAvatar" class="sheet-avatar hidden" alt="User avatar" referrerpolicy="no-referrer" />
+          <div id="acctUserInitial" class="sheet-initial">G</div>
           <div class="sheet-user-meta">
-            <div id="sheetUserName" class="sheet-user-name">User</div>
-            <div id="sheetUserEmail" class="sheet-user-email">Google Drive Connected</div>
-            <div id="sheetUserBusinessMeta" class="sheet-user-biz hidden"></div>
+            <div id="acctUserName" class="sheet-user-name">User</div>
+            <div id="acctUserEmail" class="sheet-user-email">Google Drive Connected</div>
+            <div id="acctUserBusinessMeta" class="sheet-user-biz hidden"></div>
           </div>
         </div>
-        <button class="modal-close" id="btnCloseMoreSheet" type="button" aria-label="Close">✕</button>
+        <button class="modal-close" id="btnCloseAccountSheet" type="button" aria-label="Close">✕</button>
       </div>
 
-      <div class="sheet-sync-pill" id="sheetSyncStatus">☁️ Synced to Google Drive</div>
+      <div class="acct-sync-card" id="acctSyncCard">
+        <div class="acct-sync-text" id="acctSyncStatus">☁️ Synced to Google Drive</div>
+        <button type="button" class="btn btn-primary btn-sm" id="btnManualSyncNow">↻ Sync Now</button>
+      </div>
 
       <div class="sheet-menu-list">
-        <button class="sheet-item sheet-item-highlight" type="button" id="btnAppDemo">
-          <span class="sheet-item-icon">🎓</span>
-          <span class="sheet-item-text">
-            <strong data-i18n="menuDemoTitle">App Demo &amp; Guide</strong>
-            <small data-i18n="menuDemoSub">5 aasaan steps mein poori app samjhein</small>
-          </span>
-        </button>
-
         <button class="sheet-item" type="button" id="btnBusinessProfile">
           <span class="sheet-item-icon">🏪</span>
           <span class="sheet-item-text">
@@ -705,6 +701,37 @@
           <span class="sheet-item-text">
             <strong data-i18n="menuPhoneSync">Phone Sync</strong>
             <small data-i18n="menuPhoneSyncSub">Android &amp; iOS par auto-sync karein</small>
+          </span>
+        </button>
+
+        <div class="sheet-divider"></div>
+
+        <button class="sheet-item sheet-logout" type="button" id="btnLogout">
+          <span class="sheet-item-icon">🚪</span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuLogout">Logout</strong>
+            <small data-i18n="menuLogoutSub">Google account se sign out karein</small>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MORE DRAWER / APP TOOLS & SETTINGS (3-DOTS) -->
+  <div class="sheet-backdrop hidden" id="moreSheet" role="dialog" aria-modal="true" aria-label="App Tools and Settings">
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div class="sheet-tools-title">⚙️ <span data-i18n="menuToolsHeading">App Tools &amp; Settings</span></div>
+        <button class="modal-close" id="btnCloseMoreSheet" type="button" aria-label="Close">✕</button>
+      </div>
+
+      <div class="sheet-menu-list">
+        <button class="sheet-item sheet-item-highlight" type="button" id="btnAppDemo">
+          <span class="sheet-item-icon">🎓</span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuDemoTitle">App Demo &amp; Guide</strong>
+            <small data-i18n="menuDemoSub">5 aasaan steps mein poori app samjhein</small>
           </span>
         </button>
 
@@ -768,11 +795,6 @@
           <span class="sheet-item-text"><strong data-i18n="menuPrintReport">Print Report</strong></span>
         </button>
 
-        <button class="sheet-item sheet-danger" type="button" id="btnResetAll">
-          <span class="sheet-item-icon">🗑️</span>
-          <span class="sheet-item-text"><strong data-i18n="menuClearAll">Clear All Data</strong></span>
-        </button>
-
         <button class="sheet-item" type="button" id="btnCustomerSupport">
           <span class="sheet-item-icon">🎧</span>
           <span class="sheet-item-text">
@@ -781,14 +803,9 @@
           </span>
         </button>
 
-        <div class="sheet-divider"></div>
-
-        <button class="sheet-item sheet-logout" type="button" id="btnLogout">
-          <span class="sheet-item-icon">🚪</span>
-          <span class="sheet-item-text">
-            <strong data-i18n="menuLogout">Logout</strong>
-            <small data-i18n="menuLogoutSub">Google account se sign out karein</small>
-          </span>
+        <button class="sheet-item sheet-danger" type="button" id="btnResetAll">
+          <span class="sheet-item-icon">🗑️</span>
+          <span class="sheet-item-text"><strong data-i18n="menuClearAll">Clear All Data</strong></span>
         </button>
 
         <div class="sheet-legal-footer">

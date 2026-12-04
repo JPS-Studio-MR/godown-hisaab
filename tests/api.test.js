@@ -331,9 +331,9 @@ test('Offline Google OAuth stores encrypted refresh token and silently refreshes
   }
 });
 
-test('/api/scan-bill extracts items via Gemini 2.5 Flash and normalizes units/categories', async () => {
+test('/api/scan-bill extracts items via Gemini 3.5 Flash-Lite and normalizes units/categories', async () => {
   const fakeFetch = async (url, options = {}) => {
-    assert.ok(url.includes('models/gemini-2.5-flash:generateContent'));
+    assert.ok(url.includes('models/gemini-3.5-flash-lite:generateContent'));
     const body = JSON.parse(options.body);
     assert.equal(body.contents[0].parts[1].inline_data.mime_type, 'image/jpeg');
     return new Response(
@@ -443,6 +443,9 @@ test('server serves notices.json with notifications & carouselAds and clean head
     const html = await htmlRes.text();
     assert.ok(!html.includes('id="headerDriveText"'));
     assert.ok(html.includes('id="headerDriveDot"'));
+    assert.ok(html.includes('id="btnAccountProfile"'));
+    assert.ok(html.includes('id="accountSheet"'));
+    assert.ok(html.includes('id="btnManualSyncNow"'));
     assert.ok(html.includes('id="btnNotificationBell"'));
     assert.ok(html.includes('id="promoCarouselSection"'));
     assert.ok(html.includes('id="noticesModal"'));

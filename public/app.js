@@ -87,6 +87,7 @@
       btnConfirmScanAll: 'Confirm & Add All to Stock',
       menuDemoTitle: 'App Demo & Guide',
       menuDemoSub: 'Learn the app in 5 easy steps',
+      menuToolsHeading: 'App Tools & Settings',
       menuBusinessProfile: 'My Business Profile',
       menuBusinessProfileSub: 'Edit shop name, phone & city',
       menuSupport: 'Customer Support',
@@ -159,6 +160,7 @@
       btnConfirmScanAll: 'Confirm & Add All to Stock',
       menuDemoTitle: 'App Demo & Guide',
       menuDemoSub: '5 aasaan steps mein poori app samjhein',
+      menuToolsHeading: 'App Tools & Settings',
       menuBusinessProfile: 'My Business Profile',
       menuBusinessProfileSub: 'Shop name, mobile aur city edit karein',
       menuSupport: 'Customer Support',
@@ -231,6 +233,7 @@
       btnConfirmScanAll: 'कन्फर्म करें और सभी स्टॉक में जोड़ें',
       menuDemoTitle: 'ऐप डेमो और गाइड',
       menuDemoSub: '5 आसान चरणों में पूरा ऐप समझें',
+      menuToolsHeading: 'ऐप टूल्स और सेटिंग्स',
       menuBusinessProfile: 'मेरा बिज़नेस प्रोफाइल',
       menuBusinessProfileSub: 'दुकान का नाम, मोबाइल और शहर बदलें',
       menuSupport: 'ग्राहक सहायता (Support)',
@@ -697,51 +700,54 @@
   function updateDriveStatus(mode, errMsg = '') {
     currentSyncMode = mode;
     currentSyncError = errMsg;
-    const pill = $('headerDriveStatus');
-    const sheetStatus = $('sheetSyncStatus');
+    const avatarBtn = $('btnAccountProfile');
+    const syncCard = $('acctSyncCard');
+    const acctStatus = $('acctSyncStatus');
     const modalStatus = $('modalSyncStatus');
 
-    pill.classList.remove('syncing', 'error');
-    if (sheetStatus) sheetStatus.classList.remove('error');
+    if (avatarBtn) avatarBtn.classList.remove('syncing', 'error');
+    if (syncCard) syncCard.classList.remove('error');
 
     const timeLabel = fmtSyncTime(lastSyncAt);
 
     if (mode === 'syncing') {
-      pill.classList.add('syncing');
-      pill.title = 'Google Drive mein sync ho raha hai...';
-      if (sheetStatus) sheetStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
+      if (avatarBtn) {
+        avatarBtn.classList.add('syncing');
+        avatarBtn.title = 'Google Drive mein sync ho raha hai...';
+      }
+      if (acctStatus) acctStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
       if (modalStatus) modalStatus.textContent = '🔄 Google Drive mein save ho raha hai...';
     } else if (mode === 'offline') {
-      pill.classList.add('error');
-      pill.title = 'Offline — changes saved locally, internet aate hi sync honge';
-      if (sheetStatus) {
-        sheetStatus.classList.add('error');
-        sheetStatus.textContent = '📴 Offline · Local saved (auto-sync ready)';
+      if (avatarBtn) {
+        avatarBtn.classList.add('error');
+        avatarBtn.title = 'Offline — changes saved locally, internet aate hi sync honge';
       }
+      if (syncCard) syncCard.classList.add('error');
+      if (acctStatus) acctStatus.textContent = '📴 Offline · Local saved (auto-sync ready)';
       if (modalStatus) modalStatus.textContent = '📴 Offline · Internet wapas aate hi auto-sync hoga';
     } else if (mode === 'error') {
-      pill.classList.add('error');
-      pill.title = errMsg || 'Sync Error — tap to retry';
-      if (sheetStatus) {
-        sheetStatus.classList.add('error');
-        sheetStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
+      if (avatarBtn) {
+        avatarBtn.classList.add('error');
+        avatarBtn.title = errMsg || 'Sync Error — tap profile icon to reconnect';
       }
-      if (modalStatus) {
-        modalStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
-      }
+      if (syncCard) syncCard.classList.add('error');
+      if (acctStatus) acctStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
+      if (modalStatus) modalStatus.textContent = `⚠️ Sync ruka hua hai: ${errMsg || 'Network error'}`;
     } else {
-      pill.title = timeLabel
-        ? `Google Drive Synced • ${timeLabel}`
-        : 'Google Drive Synced';
-      if (sheetStatus) {
-        sheetStatus.textContent = timeLabel
+      if (avatarBtn) {
+        avatarBtn.title = timeLabel
+          ? `Google Drive Synced • ${timeLabel}`
+          : 'Google Drive Synced';
+      }
+      if (acctStatus) {
+        acctStatus.textContent = timeLabel
           ? `☁️ Synced • ${timeLabel}`
           : '☁️ Synced to Google Drive';
       }
       if (modalStatus) {
         modalStatus.textContent = timeLabel
-          ? `☁️ Synced • ${timeLabel} (Google Drive appDataFolder)`
-          : '☁️ Synced (Google Drive appDataFolder)';
+          ? `☁️ Synced • ${timeLabel} (Google Drive)`
+          : '☁️ Synced (Google Drive)';
       }
     }
   }
@@ -883,11 +889,11 @@
   function renderUserProfile(user) {
     const name = user?.name || user?.email || 'User';
     const email = user?.email || 'Google Drive Connected';
-    $('sheetUserName').textContent = name;
-    $('sheetUserEmail').textContent = email;
-    $('sheetUserInitial').textContent = name.trim().charAt(0).toUpperCase() || 'G';
+    $('acctUserName').textContent = name;
+    $('acctUserEmail').textContent = email;
+    $('acctUserInitial').textContent = name.trim().charAt(0).toUpperCase() || 'G';
 
-    const bizEl = $('sheetUserBusinessMeta');
+    const bizEl = $('acctUserBusinessMeta');
     if (bizEl) {
       const parts = [user?.shopName, user?.phone].filter(Boolean);
       if (parts.length) {
@@ -904,8 +910,11 @@
       adminBtn.classList.toggle('hidden', !isAdmin);
     }
 
-    const avatarEl = $('sheetUserAvatar');
-    const initialEl = $('sheetUserInitial');
+    const avatarEl = $('acctUserAvatar');
+    const initialEl = $('acctUserInitial');
+    const headerImg = $('headerAvatarImg');
+    const headerFallback = $('headerAvatarFallback');
+
     if (user?.picture) {
       avatarEl.src = user.picture;
       avatarEl.classList.remove('hidden');
@@ -914,9 +923,23 @@
         avatarEl.classList.add('hidden');
         initialEl.classList.remove('hidden');
       };
+
+      if (headerImg && headerFallback) {
+        headerImg.src = user.picture;
+        headerImg.classList.remove('hidden');
+        headerFallback.classList.add('hidden');
+        headerImg.onerror = () => {
+          headerImg.classList.add('hidden');
+          headerFallback.classList.remove('hidden');
+        };
+      }
     } else {
       avatarEl.classList.add('hidden');
       initialEl.classList.remove('hidden');
+      if (headerImg && headerFallback) {
+        headerImg.classList.add('hidden');
+        headerFallback.classList.remove('hidden');
+      }
     }
   }
 
@@ -927,6 +950,7 @@
     }
     debouncedAutoSync.cancel();
     closeMoreSheet();
+    closeAccountSheet();
     closeFullPage('txnPage');
     closeFullPage('itemPage');
     closeFullPage('scanBillPage');
@@ -1259,7 +1283,19 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  function openAccountSheet() {
+    closeMoreSheet();
+    $('accountSheet').classList.remove('hidden');
+    $('btnAccountProfile').setAttribute('aria-expanded', 'true');
+  }
+
+  function closeAccountSheet() {
+    $('accountSheet').classList.add('hidden');
+    $('btnAccountProfile').setAttribute('aria-expanded', 'false');
+  }
+
   function openMoreSheet() {
+    closeAccountSheet();
     $('moreSheet').classList.remove('hidden');
     $('btnMoreMenu').setAttribute('aria-expanded', 'true');
   }
@@ -1534,6 +1570,7 @@
 
   function openBusinessProfileModal(isFirstTime = false) {
     closeMoreSheet();
+    closeAccountSheet();
     const u = currentUser || {};
     $('bpModalTitle').textContent = isFirstTime
       ? '🏪 Complete Your Business Profile'
@@ -1674,6 +1711,7 @@
 
   async function openAdminModal() {
     closeMoreSheet();
+    closeAccountSheet();
     openModal('adminModal');
     $('adminCustomersList').innerHTML = `<div class="m-empty-card">Loading customers...</div>`;
     $('adminTicketsList').innerHTML = `<div class="m-empty-card">Loading messages...</div>`;
@@ -2611,7 +2649,7 @@
     $('scanError').classList.add('hidden');
     $('scanResultsSection').classList.add('hidden');
     $('scanImagePreviewWrap').classList.remove('hidden');
-    $('scanStatusText').textContent = '🔄 AI bill padh raha hai (Gemini 2.5 Flash)...';
+    $('scanStatusText').textContent = '🔄 AI bill padh raha hai (Gemini 3.5 Flash-Lite)...';
 
     try {
       const { dataUrl, mimeType } = await readFileAsCompressedDataUrl(file);
@@ -2720,6 +2758,7 @@
 
   async function openPhoneSyncModal() {
     closeMoreSheet();
+    closeAccountSheet();
     openModal('syncModal');
     const listEl = $('lanUrlList');
     listEl.innerHTML = `
@@ -2896,8 +2935,14 @@
   function bindEvents() {
     $('btnGoogleLogin').addEventListener('click', () => startGoogleOAuth('select_account'));
 
-    $('headerDriveStatus').addEventListener('click', () => {
-      const timeLabel = fmtSyncTime(lastSyncAt);
+    // Top-left Profile Avatar Drawer
+    $('btnAccountProfile').addEventListener('click', openAccountSheet);
+    $('btnCloseAccountSheet').addEventListener('click', closeAccountSheet);
+    $('accountSheet').addEventListener('click', (e) => {
+      if (e.target === $('accountSheet')) closeAccountSheet();
+    });
+
+    $('btnManualSyncNow').addEventListener('click', () => {
       if (currentSyncMode === 'offline' || !navigator.onLine) {
         showToast('⚠️ Offline — internet aate hi Google Drive par auto-sync hoga.', true);
         return;
@@ -2906,15 +2951,19 @@
         showToast('🔄 Google Drive mein sync ho raha hai...');
         return;
       }
-      if (currentSyncMode === 'error' || $('headerDriveStatus').classList.contains('error')) {
-        showToast(`⚠️ Sync reconnect ho raha hai...`);
+      if (currentSyncMode === 'error' || $('btnAccountProfile').classList.contains('error')) {
+        showToast('🔄 Google Drive reconnect aur sync ho raha hai...');
         ensureFreshToken()
           .then(() => initializeDriveAfterAuth(currentUser))
           .catch(() => startGoogleOAuth('', currentUser?.email || ''));
         return;
       }
-      showToast(timeLabel ? `☁️ Google Drive Synced • ${timeLabel}` : '☁️ Google Drive Synced');
-      syncFromDriveIfChanged();
+      showToast('🔄 Google Drive se sync check ho raha hai...');
+      if (hasPendingSync()) {
+        syncQueue.enqueue(state).catch(() => {});
+      } else {
+        syncFromDriveIfChanged();
+      }
     });
 
     $('btnHeaderLangToggle').addEventListener('click', cycleLanguage);
@@ -3410,6 +3459,7 @@
       if (e.key === 'Escape') {
         document.querySelectorAll('.modal-backdrop').forEach((b) => b.classList.add('hidden'));
         closeMoreSheet();
+        closeAccountSheet();
         closeFullPage('txnPage');
         closeFullPage('itemPage');
         closeFullPage('scanBillPage');

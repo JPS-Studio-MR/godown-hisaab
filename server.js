@@ -156,12 +156,18 @@ function extractJsonFromGeminiText(text) {
     .replace(/\s*```$/i, '')
     .trim();
   try {
-    return JSON.parse(cleaned);
+    const parsed = JSON.parse(cleaned);
+    return Array.isArray(parsed) ? { items: parsed } : parsed;
   } catch {
-    const start = cleaned.indexOf('{');
-    const end = cleaned.lastIndexOf('}');
-    if (start !== -1 && end > start) {
-      return JSON.parse(cleaned.slice(start, end + 1));
+    const objStart = cleaned.indexOf('{');
+    const objEnd = cleaned.lastIndexOf('}');
+    if (objStart !== -1 && objEnd > objStart) {
+      return JSON.parse(cleaned.slice(objStart, objEnd + 1));
+    }
+    const arrStart = cleaned.indexOf('[');
+    const arrEnd = cleaned.lastIndexOf(']');
+    if (arrStart !== -1 && arrEnd > arrStart) {
+      return { items: JSON.parse(cleaned.slice(arrStart, arrEnd + 1)) };
     }
     throw new Error('AI bill se valid JSON read nahi kar paya. Kripya saaf photo try karein.');
   }
@@ -678,7 +684,7 @@ function createServer(options = {}) {
           'Rules: purchaseRate is the per-unit rate (if only line total is shown, divide line total by quantity). Quantity and purchaseRate must be numbers.',
         ].join('\n');
 
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
           geminiApiKey
         )}`;
 
