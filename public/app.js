@@ -24,6 +24,9 @@
   } = window.DriveSync;
 
   const SESSION_STORAGE_KEY = 'godown_byod_session_v1';
+  const USER_PROFILE_KEY = 'gh_user_profile';
+  const PROFILE_PROMPTED_PREFIX = 'gh_profile_prompted_v1_';
+  const ADMIN_EMAIL = 'pawansaini0064@gmail.com';
   const CACHE_PREFIX = 'godown_byod_cache_v1_';
   const PENDING_SYNC_PREFIX = 'godown_pending_sync_v1_';
   const LAST_SYNC_KEY = 'godown_last_sync_at_v1';
@@ -84,6 +87,10 @@
       btnConfirmScanAll: 'Confirm & Add All to Stock',
       menuDemoTitle: 'App Demo & Guide',
       menuDemoSub: 'Learn the app in 5 easy steps',
+      menuBusinessProfile: 'My Business Profile',
+      menuBusinessProfileSub: 'Edit shop name, phone & city',
+      menuSupport: 'Customer Support',
+      menuSupportSub: 'WhatsApp, Email or send help message',
       menuPhoneSync: 'Phone Sync',
       menuPhoneSyncSub: 'Auto-sync across Android & iOS',
       menuLangTitle: 'Language Switch',
@@ -152,6 +159,10 @@
       btnConfirmScanAll: 'Confirm & Add All to Stock',
       menuDemoTitle: 'App Demo & Guide',
       menuDemoSub: '5 aasaan steps mein poori app samjhein',
+      menuBusinessProfile: 'My Business Profile',
+      menuBusinessProfileSub: 'Shop name, mobile aur city edit karein',
+      menuSupport: 'Customer Support',
+      menuSupportSub: 'WhatsApp, Email ya help message bhejein',
       menuPhoneSync: 'Phone Sync',
       menuPhoneSyncSub: 'Android & iOS par auto-sync karein',
       menuLangTitle: 'Language Switch',
@@ -220,6 +231,10 @@
       btnConfirmScanAll: 'कन्फर्म करें और सभी स्टॉक में जोड़ें',
       menuDemoTitle: 'ऐप डेमो और गाइड',
       menuDemoSub: '5 आसान चरणों में पूरा ऐप समझें',
+      menuBusinessProfile: 'मेरा बिज़नेस प्रोफाइल',
+      menuBusinessProfileSub: 'दुकान का नाम, मोबाइल और शहर बदलें',
+      menuSupport: 'ग्राहक सहायता (Support)',
+      menuSupportSub: 'WhatsApp, ईमेल या सहायता संदेश भेजें',
       menuPhoneSync: 'फोन सिंक',
       menuPhoneSyncSub: 'Android और iOS पर ऑटो-सिंक करें',
       menuLangTitle: 'भाषा बदलें',
@@ -385,6 +400,10 @@
 
   let remoteNotifications = DEFAULT_NOTICES_CONFIG.notifications;
   let carouselSlides = DEFAULT_NOTICES_CONFIG.carouselAds;
+  let supportWhatsapp = '91XXXXXXXXXX';
+  let supportEmail = 'pawansaini0064@gmail.com';
+  let adminCustomersData = [];
+  let adminTicketsData = [];
   let carouselIndex = 0;
   let carouselTimer = null;
   let touchStartX = 0;
@@ -480,8 +499,48 @@
     }
   }
 
+  function detectDeviceType() {
+    const ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/i.test(ua)) return 'iOS';
+    if (/Android/i.test(ua)) return 'Android';
+    return 'Web';
+  }
+
+  function loadUserProfile() {
+    try {
+      const raw = localStorage.getItem(USER_PROFILE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function mergeUserProfile(base, existing) {
+    const prev = existing || loadUserProfile() || {};
+    const merged = {
+      sub: base?.sub || prev.sub || '',
+      name: base?.name || prev.name || 'User',
+      email: base?.email || prev.email || '',
+      picture: base?.picture || prev.picture || '',
+      shopName: base?.shopName !== undefined ? base.shopName : prev.shopName || '',
+      phone: base?.phone !== undefined ? base.phone : prev.phone || '',
+      city: base?.city !== undefined ? base.city : prev.city || '',
+      businessType: base?.businessType !== undefined ? base.businessType : prev.businessType || 'Wholesaler',
+    };
+    return merged;
+  }
+
+  function saveUserProfile(profile) {
+    if (!profile) return;
+    try {
+      localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
+    } catch {}
+  }
+
   function saveSession() {
     if (!currentUser) return;
+    currentUser = mergeUserProfile(currentUser);
+    saveUserProfile(currentUser);
     try {
       localStorage.setItem(
         SESSION_STORAGE_KEY,
@@ -510,6 +569,33 @@
   function clearStoredSession() {
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(USER_PROFILE_KEY);
+    } catch {}
+  }
+
+  async function syncCustomerToBackend(profile) {
+    if (!profile || !profile.email) return;
+    try {
+      const res = await fetch('/api/customers/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: profile.name,
+          email: profile.email,
+          picture: profile.picture,
+          shopName: profile.shopName || '',
+          phone: profile.phone || '',
+          city: profile.city || '',
+          businessType: profile.businessType || '',
+          device: detectDeviceType(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.customer && currentUser) {
+        currentUser = mergeUserProfile(data.customer, currentUser);
+        saveSession();
+        renderUserProfile(currentUser);
+      }
     } catch {}
   }
 
@@ -801,6 +887,23 @@
     $('sheetUserEmail').textContent = email;
     $('sheetUserInitial').textContent = name.trim().charAt(0).toUpperCase() || 'G';
 
+    const bizEl = $('sheetUserBusinessMeta');
+    if (bizEl) {
+      const parts = [user?.shopName, user?.phone].filter(Boolean);
+      if (parts.length) {
+        bizEl.textContent = `🏪 ${parts.join(' · ')}`;
+        bizEl.classList.remove('hidden');
+      } else {
+        bizEl.classList.add('hidden');
+      }
+    }
+
+    const adminBtn = $('btnAdminCustomers');
+    if (adminBtn) {
+      const isAdmin = String(user?.email || '').toLowerCase() === ADMIN_EMAIL;
+      adminBtn.classList.toggle('hidden', !isAdmin);
+    }
+
     const avatarEl = $('sheetUserAvatar');
     const initialEl = $('sheetUserInitial');
     if (user?.picture) {
@@ -850,8 +953,8 @@
 
   function enterAppShell(user) {
     const alreadyOpen = !$('appShell').classList.contains('hidden');
-    currentUser = user;
-    renderUserProfile(user);
+    currentUser = mergeUserProfile(user);
+    renderUserProfile(currentUser);
     $('authGate').classList.add('hidden');
     $('appShell').classList.remove('hidden');
     updateInstallButtons();
@@ -868,12 +971,28 @@
       }, 25000);
     }
 
-    try {
-      if (!localStorage.getItem(DEMO_SEEN_KEY)) {
-        localStorage.setItem(DEMO_SEEN_KEY, '1');
-        setTimeout(() => openModal('welcomeDemoModal'), 450);
+    if (!alreadyOpen) {
+      const emailKey = String(currentUser.email || '').toLowerCase();
+      const needsProfile = !currentUser.shopName || !currentUser.phone;
+      let profilePrompted = false;
+      try {
+        profilePrompted = Boolean(emailKey && localStorage.getItem(PROFILE_PROMPTED_PREFIX + emailKey));
+      } catch {}
+
+      if (needsProfile && !profilePrompted) {
+        try {
+          if (emailKey) localStorage.setItem(PROFILE_PROMPTED_PREFIX + emailKey, '1');
+        } catch {}
+        setTimeout(() => openBusinessProfileModal(true), 350);
+      } else {
+        try {
+          if (!localStorage.getItem(DEMO_SEEN_KEY)) {
+            localStorage.setItem(DEMO_SEEN_KEY, '1');
+            setTimeout(() => openModal('welcomeDemoModal'), 450);
+          }
+        } catch {}
       }
-    } catch {}
+    }
   }
 
   async function initializeDriveAfterAuth(profile) {
@@ -915,7 +1034,10 @@
       if (!alreadyInApp) {
         loginText.textContent = 'Google Drive connect ho raha hai...';
       }
-      const profile = await fetchGoogleUserProfile(accessToken);
+      const profile = mergeUserProfile(await fetchGoogleUserProfile(accessToken));
+      currentUser = profile;
+      saveSession();
+      syncCustomerToBackend(profile);
       await initializeDriveAfterAuth(profile);
 
       showToast(
@@ -1026,28 +1148,29 @@
       window.history.replaceState({}, '', '/');
     }
 
-    // 1. Check localStorage FIRST: if user has already logged in before, open Home Dashboard IMMEDIATELY!
+    // 1. Check localStorage.getItem('gh_user_profile') FIRST for instant PWA dashboard boot
+    const savedProfile = loadUserProfile();
     const stored = loadStoredSession();
-    const storedProfile = stored?.userProfile || stored?.user || null;
+    const storedProfile = savedProfile || stored?.userProfile || stored?.user || null;
     const hasPersistentLogin = Boolean(
-      stored && storedProfile && (stored.isLoggedIn === true || stored.accessToken)
+      storedProfile && (savedProfile || stored?.isLoggedIn === true || stored?.accessToken)
     );
 
     if (hasPersistentLogin) {
-      accessToken = stored.accessToken || '';
-      tokenExpiresAt = Number(stored.expiresAt || 0);
-      driveFileId = stored.driveFileId || '';
-      driveModifiedTime = stored.driveModifiedTime || '';
+      accessToken = stored?.accessToken || '';
+      tokenExpiresAt = Number(stored?.expiresAt || 0);
+      driveFileId = stored?.driveFileId || '';
+      driveModifiedTime = stored?.driveModifiedTime || '';
 
       const cached = readLocalCache(storedProfile);
       if (cached) state = cached;
 
-      // Migrate older session schema to explicit isLoggedIn + userProfile
-      currentUser = storedProfile;
+      currentUser = mergeUserProfile(storedProfile);
       saveSession();
 
-      enterAppShell(storedProfile);
+      enterAppShell(currentUser);
       updateDriveStatus(navigator.onLine ? 'syncing' : 'offline');
+      if (navigator.onLine) syncCustomerToBackend(currentUser);
     }
 
     // 2. Fetch runtime config in background
@@ -1070,18 +1193,19 @@
           accessToken = sess.accessToken;
           tokenExpiresAt = Number(sess.expiresAt || Date.now() + 3000 * 1000);
           hasRefreshToken = Boolean(sess.hasRefreshToken);
-          currentUser = sess.user;
+          currentUser = mergeUserProfile(sess.user);
           saveSession();
 
           if (!hasPersistentLogin) {
-            const cached = readLocalCache(sess.user);
+            const cached = readLocalCache(currentUser);
             if (cached) state = cached;
-            enterAppShell(sess.user);
+            enterAppShell(currentUser);
+            syncCustomerToBackend(currentUser);
           }
 
           if (navigator.onLine) {
             try {
-              await initializeDriveAfterAuth(sess.user);
+              await initializeDriveAfterAuth(currentUser);
             } catch (err) {
               updateDriveStatus('error', err.message || 'Drive sync error');
             }
@@ -1091,7 +1215,6 @@
           return;
         }
         if (hasPersistentLogin) {
-          // NEVER force re-login screen if user is already logged in — just show red dot
           updateDriveStatus(navigator.onLine ? 'error' : 'offline', 'Tap dot to reconnect Google Drive');
           return;
         }
@@ -1112,7 +1235,7 @@
 
       try {
         await ensureFreshToken();
-        await initializeDriveAfterAuth(storedProfile);
+        await initializeDriveAfterAuth(currentUser);
       } catch (err) {
         updateDriveStatus('error', err.message || 'Tap dot to reconnect Google Drive');
       }
@@ -1387,6 +1510,12 @@
       const res = await fetch(`/notices.json?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
+        if (typeof data?.supportWhatsapp === 'string' && data.supportWhatsapp.trim()) {
+          supportWhatsapp = data.supportWhatsapp.trim();
+        }
+        if (typeof data?.supportEmail === 'string' && data.supportEmail.trim()) {
+          supportEmail = data.supportEmail.trim();
+        }
         if (Array.isArray(data?.notifications) && data.notifications.length > 0) {
           remoteNotifications = data.notifications;
         }
@@ -1399,6 +1528,208 @@
     }
     updateBellBadge();
     renderPromoCarousel();
+  }
+
+  // --- Business Profile, Customer Support & Owner Admin Directory ---
+
+  function openBusinessProfileModal(isFirstTime = false) {
+    closeMoreSheet();
+    const u = currentUser || {};
+    $('bpModalTitle').textContent = isFirstTime
+      ? '🏪 Complete Your Business Profile'
+      : '🏪 My Business Profile';
+    $('bpOwnerName').value = u.name || '';
+    $('bpEmail').value = u.email || '';
+    $('bpShopName').value = u.shopName || '';
+    $('bpPhone').value = u.phone || '';
+    $('bpCity').value = u.city || '';
+    $('bpBusinessType').value = u.businessType || 'Wholesaler';
+    openModal('businessProfileModal');
+  }
+
+  function cleanPhoneDigits(num) {
+    return String(num || '').replace(/[^0-9]/g, '');
+  }
+
+  function formatWaLink(phone, text = '') {
+    const digits = cleanPhoneDigits(phone);
+    if (!digits) return '';
+    const withCountry = digits.length === 10 ? `91${digits}` : digits;
+    return `https://wa.me/${withCountry}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+  }
+
+  function openSupportModal() {
+    closeMoreSheet();
+    const u = currentUser || {};
+    const digits = cleanPhoneDigits(supportWhatsapp);
+    const helpMsg = `Namaste JPS Studio! Mujhe Godown Hisaab app mein madad chahiye.${
+      u.shopName ? ` (Shop: ${u.shopName})` : ''
+    }`;
+    const waBtn = $('btnSupportWhatsapp');
+    if (digits && !String(supportWhatsapp).includes('X')) {
+      waBtn.href = `https://wa.me/${digits}?text=${encodeURIComponent(helpMsg)}`;
+      waBtn.onclick = null;
+    } else {
+      waBtn.href = `https://wa.me/?text=${encodeURIComponent(helpMsg)}`;
+    }
+    $('btnSupportEmail').href = `mailto:${encodeURIComponent(supportEmail)}?subject=${encodeURIComponent(
+      'Godown Hisaab Support'
+    )}`;
+    $('supportName').value = u.name || '';
+    $('supportContact').value = u.phone || u.email || '';
+    $('supportMessage').value = '';
+    openModal('supportModal');
+  }
+
+  function renderAdminCustomersList() {
+    const q = $('adminCustomerSearch').value.trim().toLowerCase();
+    const filtered = q
+      ? adminCustomersData.filter((c) =>
+          [c.shopName, c.name, c.email, c.phone, c.city, c.businessType]
+            .filter(Boolean)
+            .some((v) => String(v).toLowerCase().includes(q))
+        )
+      : adminCustomersData;
+
+    $('adminTotalCustomers').textContent = `${adminCustomersData.length} Users`;
+
+    if (!filtered.length) {
+      $('adminCustomersList').innerHTML = `<div class="m-empty-card">Koi customer record nahi mila.</div>`;
+      return;
+    }
+
+    $('adminCustomersList').innerHTML = filtered
+      .map((c) => {
+        const phoneDigits = cleanPhoneDigits(c.phone);
+        const waHref = formatWaLink(c.phone, `Namaste ${c.name || ''}, Godown Hisaab (JPS Studio) ki taraf se sampark!`);
+        const lastActiveStr = c.lastActive ? new Date(c.lastActive).toLocaleString() : '—';
+        return `
+          <article class="admin-card">
+            <div class="admin-card-head">
+              <div>
+                <div class="admin-card-title">${esc(c.shopName || 'Shop Name Pending')}</div>
+                <div class="admin-card-sub">Owner: <strong>${esc(c.name || '—')}</strong> · ${esc(c.email)}</div>
+              </div>
+              <span class="pill pill-neutral">${esc(c.device || 'Web')}</span>
+            </div>
+            <div class="admin-meta-grid">
+              <span>📞 ${esc(c.phone || 'Not provided')}</span>
+              <span>📍 ${esc(c.city || '—')}</span>
+              <span>🏷️ ${esc(c.businessType || '—')}</span>
+              <span>🕒 ${esc(lastActiveStr)}</span>
+            </div>
+            <div class="admin-card-actions">
+              ${
+                phoneDigits
+                  ? `<a href="tel:${esc(phoneDigits)}" class="btn btn-primary btn-sm">📞 Call</a>`
+                  : ''
+              }
+              ${
+                waHref
+                  ? `<a href="${esc(waHref)}" target="_blank" rel="noopener" class="btn btn-in btn-sm">💬 WhatsApp</a>`
+                  : ''
+              }
+              <a href="mailto:${esc(c.email)}" class="btn btn-ghost btn-sm">✉️ Email</a>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  function renderAdminTicketsList() {
+    $('adminTicketCount').textContent = adminTicketsData.length;
+    if (!adminTicketsData.length) {
+      $('adminTicketsList').innerHTML = `<div class="m-empty-card">Abhi koi support message nahi aaya hai.</div>`;
+      return;
+    }
+
+    $('adminTicketsList').innerHTML = adminTicketsData
+      .map((t) => {
+        const isResolved = t.status === 'resolved';
+        const waHref = formatWaLink(t.phone, `Namaste ${t.name}, aapke Godown Hisaab support message ka jawab: `);
+        const timeStr = t.createdAt ? new Date(t.createdAt).toLocaleString() : '';
+        return `
+          <article class="admin-card">
+            <div class="admin-card-head">
+              <div>
+                <div class="admin-card-title">${esc(t.name)}${t.shopName ? ` (${esc(t.shopName)})` : ''}</div>
+                <div class="admin-card-sub">${esc(t.phone || t.email || '—')} · ${esc(timeStr)}</div>
+              </div>
+              <span class="pill ${isResolved ? 'pill-in' : 'pill-out'}">${isResolved ? 'Resolved' : 'Open'}</span>
+            </div>
+            <p style="margin:6px 0 10px; font-size:0.86rem; color:var(--text);">${esc(t.message)}</p>
+            <div class="admin-card-actions">
+              ${waHref ? `<a href="${esc(waHref)}" target="_blank" rel="noopener" class="btn btn-in btn-sm">💬 WhatsApp Reply</a>` : ''}
+              ${t.email ? `<a href="mailto:${esc(t.email)}" class="btn btn-ghost btn-sm">✉️ Email</a>` : ''}
+              <button type="button" class="btn btn-ghost btn-sm" data-toggle-ticket="${esc(t.id)}" data-next-status="${
+          isResolved ? 'open' : 'resolved'
+        }">
+                ${isResolved ? 'Reopen' : '✓ Mark Resolved'}
+              </button>
+            </div>
+          </article>`;
+      })
+      .join('');
+  }
+
+  async function openAdminModal() {
+    closeMoreSheet();
+    openModal('adminModal');
+    $('adminCustomersList').innerHTML = `<div class="m-empty-card">Loading customers...</div>`;
+    $('adminTicketsList').innerHTML = `<div class="m-empty-card">Loading messages...</div>`;
+
+    const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+    try {
+      const [custRes, tktRes] = await Promise.all([
+        fetch('/api/admin/customers', { headers, cache: 'no-store' }),
+        fetch('/api/admin/support-tickets', { headers, cache: 'no-store' }),
+      ]);
+      if (custRes.status === 403 || tktRes.status === 403) {
+        if (accessToken || offlineAuthEnabled) {
+          await refreshAccessTokenSilently().catch(() => {});
+        }
+        const retryHeaders = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+        const [c2, t2] = await Promise.all([
+          fetch('/api/admin/customers', { headers: retryHeaders, cache: 'no-store' }),
+          fetch('/api/admin/support-tickets', { headers: retryHeaders, cache: 'no-store' }),
+        ]);
+        const cd = await c2.json().catch(() => ({}));
+        const td = await t2.json().catch(() => ({}));
+        adminCustomersData = Array.isArray(cd.customers) ? cd.customers : [];
+        adminTicketsData = Array.isArray(td.tickets) ? td.tickets : [];
+      } else {
+        const cd = await custRes.json().catch(() => ({}));
+        const td = await tktRes.json().catch(() => ({}));
+        adminCustomersData = Array.isArray(cd.customers) ? cd.customers : [];
+        adminTicketsData = Array.isArray(td.tickets) ? td.tickets : [];
+      }
+      renderAdminCustomersList();
+      renderAdminTicketsList();
+    } catch {
+      $('adminCustomersList').innerHTML = `<div class="m-empty-card">Admin data load nahi ho paya.</div>`;
+    }
+  }
+
+  function exportCustomersExcel() {
+    const header = [
+      'Shop Name',
+      'Owner Name',
+      'Phone',
+      'Email',
+      'City / State',
+      'Business Type',
+      'Device',
+      'Joined At',
+      'Last Active',
+    ];
+    const rows = adminCustomersData.map((c) =>
+      [c.shopName, c.name, c.phone, c.email, c.city, c.businessType, c.device, c.joinedAt, c.lastActive]
+        .map(csvCell)
+        .join(',')
+    );
+    const csv = [header.join(','), ...rows].join('\n');
+    downloadFile(`godown-customers-${todayStr()}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8');
+    showToast('Customers Excel file download ho gayi!');
   }
 
   // --- Rendering ---
@@ -2655,6 +2986,99 @@
     $('btnAuthInstall').addEventListener('click', triggerInstallPrompt);
     $('btnPhoneSync').addEventListener('click', openPhoneSyncModal);
     $('btnAppDemo').addEventListener('click', () => openDemoWalkthrough(0));
+    $('btnBusinessProfile').addEventListener('click', () => openBusinessProfileModal(false));
+    $('btnAdminCustomers').addEventListener('click', openAdminModal);
+    $('btnCustomerSupport').addEventListener('click', openSupportModal);
+    $('btnAuthSupport').addEventListener('click', openSupportModal);
+
+    // Business Profile form submit
+    $('businessProfileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const updated = mergeUserProfile(
+        {
+          name: $('bpOwnerName').value.trim(),
+          shopName: $('bpShopName').value.trim(),
+          phone: $('bpPhone').value.trim(),
+          city: $('bpCity').value.trim(),
+          businessType: $('bpBusinessType').value,
+        },
+        currentUser
+      );
+      currentUser = updated;
+      saveSession();
+      renderUserProfile(currentUser);
+      closeModal('businessProfileModal');
+      showToast('✓ Business profile save ho gayi!');
+      await syncCustomerToBackend(currentUser);
+    });
+
+    // Customer Support ticket submit
+    $('supportTicketForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('btnSendSupportTicket');
+      btn.disabled = true;
+      const contactVal = $('supportContact').value.trim();
+      const isEmail = contactVal.includes('@');
+      try {
+        const res = await fetch('/api/support-ticket', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: $('supportName').value.trim(),
+            email: isEmail ? contactVal : currentUser?.email || '',
+            phone: !isEmail ? contactVal : currentUser?.phone || '',
+            shopName: currentUser?.shopName || '',
+            message: $('supportMessage').value.trim(),
+            device: detectDeviceType(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Message bhejne mein error aaya.');
+        $('supportMessage').value = '';
+        closeModal('supportModal');
+        showToast('✓ Aapka message JPS Studio team ko bhej diya gaya hai!');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Admin modal controls
+    $('tabAdminCustomers').addEventListener('click', () => {
+      $('tabAdminCustomers').classList.add('active');
+      $('tabAdminSupport').classList.remove('active');
+      $('adminCustomersPane').classList.remove('hidden');
+      $('adminSupportPane').classList.add('hidden');
+    });
+    $('tabAdminSupport').addEventListener('click', () => {
+      $('tabAdminSupport').classList.add('active');
+      $('tabAdminCustomers').classList.remove('active');
+      $('adminSupportPane').classList.remove('hidden');
+      $('adminCustomersPane').classList.add('hidden');
+    });
+    $('adminCustomerSearch').addEventListener('input', renderAdminCustomersList);
+    $('btnExportCustomersExcel').addEventListener('click', exportCustomersExcel);
+    $('adminTicketsList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-toggle-ticket]');
+      if (!btn) return;
+      const id = btn.dataset.toggleTicket;
+      const status = btn.dataset.nextStatus;
+      const headers = {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      };
+      const res = await fetch(`/api/admin/support-tickets/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const t = adminTicketsData.find((x) => x.id === id);
+        if (t) t.status = status;
+        renderAdminTicketsList();
+      }
+    });
 
     // Welcome & Demo Walkthrough modals
     $('btnStartWelcomeDemo').addEventListener('click', () => openDemoWalkthrough(0));
@@ -3131,4 +3555,7 @@
   updateInstallButtons();
   loadRemoteNoticesAndAds();
   restoreSessionOnBoot();
+  if (new URLSearchParams(window.location.search).get('support') === '1') {
+    setTimeout(openSupportModal, 300);
+  }
 })();

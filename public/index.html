@@ -54,7 +54,13 @@
         <button type="button" class="btn btn-ghost btn-sm hidden" id="btnAuthInstall">
           📲 Install App
         </button>
-        <a href="/privacy.html" class="privacy-footer-link">Privacy Policy</a>
+        <div class="auth-footer-links">
+          <button type="button" class="privacy-footer-link auth-support-btn" id="btnAuthSupport">Customer Support</button>
+          <span>·</span>
+          <a href="/about.html" class="privacy-footer-link">About Us</a>
+          <span>·</span>
+          <a href="/privacy.html" class="privacy-footer-link">Privacy Policy</a>
+        </div>
       </div>
     </div>
   </div>
@@ -661,6 +667,7 @@
           <div class="sheet-user-meta">
             <div id="sheetUserName" class="sheet-user-name">User</div>
             <div id="sheetUserEmail" class="sheet-user-email">Google Drive Connected</div>
+            <div id="sheetUserBusinessMeta" class="sheet-user-biz hidden"></div>
           </div>
         </div>
         <button class="modal-close" id="btnCloseMoreSheet" type="button" aria-label="Close">✕</button>
@@ -674,6 +681,22 @@
           <span class="sheet-item-text">
             <strong data-i18n="menuDemoTitle">App Demo &amp; Guide</strong>
             <small data-i18n="menuDemoSub">5 aasaan steps mein poori app samjhein</small>
+          </span>
+        </button>
+
+        <button class="sheet-item" type="button" id="btnBusinessProfile">
+          <span class="sheet-item-icon">🏪</span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuBusinessProfile">My Business Profile</strong>
+            <small data-i18n="menuBusinessProfileSub">Shop name, mobile aur city edit karein</small>
+          </span>
+        </button>
+
+        <button class="sheet-item hidden" type="button" id="btnAdminCustomers">
+          <span class="sheet-item-icon">👥</span>
+          <span class="sheet-item-text">
+            <strong>All Customers (Admin)</strong>
+            <small>Customer directory &amp; support messages</small>
           </span>
         </button>
 
@@ -750,6 +773,14 @@
           <span class="sheet-item-text"><strong data-i18n="menuClearAll">Clear All Data</strong></span>
         </button>
 
+        <button class="sheet-item" type="button" id="btnCustomerSupport">
+          <span class="sheet-item-icon">🎧</span>
+          <span class="sheet-item-text">
+            <strong data-i18n="menuSupport">Customer Support</strong>
+            <small data-i18n="menuSupportSub">WhatsApp, Email ya help message bhejein</small>
+          </span>
+        </button>
+
         <div class="sheet-divider"></div>
 
         <button class="sheet-item sheet-logout" type="button" id="btnLogout">
@@ -761,6 +792,8 @@
         </button>
 
         <div class="sheet-legal-footer">
+          <a href="/about.html" class="privacy-footer-link">About Us</a>
+          <span>·</span>
           <a href="/privacy.html" class="privacy-footer-link">Privacy Policy</a>
         </div>
       </div>
@@ -897,6 +930,135 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-primary" data-close="noticesModal">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: MY BUSINESS PROFILE -->
+  <div class="modal-backdrop hidden" id="businessProfileModal" role="dialog" aria-modal="true" aria-labelledby="bpModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="bpModalTitle">🏪 Complete Your Business Profile</h2>
+        <button class="modal-close" data-close="businessProfileModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="businessProfileForm">
+        <div class="modal-body">
+          <p class="field-hint" style="margin-top:0; margin-bottom:14px;">
+            Apni dukaan ya godown ki details save karein taaki reports aur support mein aapka sahi naam dikhe.
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="bpOwnerName">Owner Name *</label>
+              <input type="text" id="bpOwnerName" placeholder="e.g. Ramesh Gupta" required />
+            </div>
+            <div class="form-group">
+              <label for="bpEmail">Email</label>
+              <input type="email" id="bpEmail" readonly style="background: var(--surface-alt); color: var(--text-muted);" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="bpShopName">Shop / Business Name *</label>
+              <input type="text" id="bpShopName" placeholder="e.g. Gupta Kirana &amp; Traders" required />
+            </div>
+            <div class="form-group">
+              <label for="bpPhone">Mobile / WhatsApp Number *</label>
+              <input type="tel" id="bpPhone" placeholder="e.g. 9876543210" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="bpCity">City / State</label>
+              <input type="text" id="bpCity" placeholder="e.g. Jaipur, Rajasthan" />
+            </div>
+            <div class="form-group">
+              <label for="bpBusinessType">Business Type</label>
+              <select id="bpBusinessType">
+                <option value="Wholesaler">Wholesaler</option>
+                <option value="Retailer">Retailer</option>
+                <option value="Distributor">Distributor</option>
+                <option value="Kirana Store">Kirana Store</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="businessProfileModal">Later</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveBusinessProfile">Save Business Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOMER SUPPORT & HELP -->
+  <div class="modal-backdrop hidden" id="supportModal" role="dialog" aria-modal="true" aria-labelledby="supportModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="supportModalTitle">🎧 Customer Support &amp; Help</h2>
+        <button class="modal-close" data-close="supportModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="support-quick-grid">
+          <a href="#" target="_blank" rel="noopener" class="btn btn-in" id="btnSupportWhatsapp" style="justify-content:center;">
+            💬 WhatsApp Support
+          </a>
+          <a href="mailto:pawansaini0064@gmail.com?subject=Godown%20Hisaab%20Support" class="btn btn-primary" id="btnSupportEmail" style="justify-content:center;">
+            ✉️ Email Support
+          </a>
+        </div>
+
+        <form id="supportTicketForm" style="margin-top:16px; border-top:1px solid var(--border); padding-top:14px;">
+          <h4 style="margin:0 0 10px; font-size:0.92rem;">Quick Help / Issue Form</h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="supportName">Your Name *</label>
+              <input type="text" id="supportName" placeholder="Apna naam likhein" required />
+            </div>
+            <div class="form-group">
+              <label for="supportContact">Phone / Email</label>
+              <input type="text" id="supportContact" placeholder="Mobile number ya email" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="supportMessage">Sawal ya Problem *</label>
+            <textarea id="supportMessage" rows="3" placeholder="Apni problem ya feedback detail mein likhein..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" id="btnSendSupportTicket" style="width:100%; justify-content:center;">
+            Send Message
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN CUSTOMER DIRECTORY (OWNER ONLY) -->
+  <div class="modal-backdrop hidden" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h2 id="adminModalTitle">👥 Owner Admin Directory</h2>
+          <span class="badge-pill-count" id="adminTotalCustomers">0 Users</span>
+        </div>
+        <button class="modal-close" data-close="adminModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="admin-tabs-bar">
+          <button type="button" class="admin-tab-btn active" id="tabAdminCustomers">All Customers</button>
+          <button type="button" class="admin-tab-btn" id="tabAdminSupport">Support Messages (<span id="adminTicketCount">0</span>)</button>
+        </div>
+
+        <div id="adminCustomersPane">
+          <div class="admin-toolbar">
+            <input type="search" id="adminCustomerSearch" placeholder="Search shop, owner, phone, city..." />
+            <button type="button" class="btn btn-primary btn-sm" id="btnExportCustomersExcel">⬇ Download Customers (Excel)</button>
+          </div>
+          <div class="admin-cards-list" id="adminCustomersList"></div>
+        </div>
+
+        <div id="adminSupportPane" class="hidden">
+          <div class="admin-cards-list" id="adminTicketsList"></div>
+        </div>
       </div>
     </div>
   </div>

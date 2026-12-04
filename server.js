@@ -20,6 +20,7 @@ const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.email',
 ].join(' ');
 
+const ADMIN_EMAIL = 'pawansaini0064@gmail.com';
 const VALID_UNITS = ['Pcs', 'Kg', 'Bag', 'Bora', 'Box', 'Litre', 'Dozen', 'Packet', 'Meter'];
 const VALID_CATEGORIES = [
   'Kirana / Grains',
@@ -290,10 +291,79 @@ function createServer(options = {}) {
       : String(process.env.GEMINI_API_KEY || '')
   ).trim();
 
+  const customerSheetWebhook = (
+    options.customerSheetWebhook !== undefined
+      ? String(options.customerSheetWebhook)
+      : String(process.env.CUSTOMER_SHEET_WEBHOOK || '')
+  ).trim();
+
   const sessionStore = createSessionStore(
     dataDir,
     options.sessionSecret || process.env.SESSION_SECRET || googleClientSecret
   );
+
+  const customersFile = path.join(dataDir, 'customers.json');
+  const ticketsFile = path.join(dataDir, 'support_tickets.json');
+  const verifiedAdminTokens = new Map();
+
+  function readJsonArray(filePath) {
+    try {
+      if (!fs.existsSync(filePath)) return [];
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeJsonArray(filePath, list) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(list, null, 2), 'utf8');
+  }
+
+  function forwardToWebhook(payload) {
+    if (!customerSheetWebhook) return;
+    fetchFn(customerSheetWebhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+
+  async function verifyAdminRequest(req) {
+    const cookies = parseCookies(req);
+    const sid = cookies.godown_sid;
+    const session = sessionStore.get(sid);
+    if (session?.user?.email && session.user.email.toLowerCase() === ADMIN_EMAIL) {
+      return { ok: true, email: session.user.email };
+    }
+
+    const auth = String(req.headers.authorization || '');
+    if (auth.startsWith('Bearer ')) {
+      const token = auth.slice(7).trim();
+      if (!token) return { ok: false };
+      const cached = verifiedAdminTokens.get(token);
+      if (cached && Date.now() < cached.expiresAt) {
+        return { ok: true, email: cached.email };
+      }
+      try {
+        const userRes = await fetchFn('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (userRes.ok) {
+          const profile = await userRes.json().catch(() => ({}));
+          const email = String(profile?.email || '').trim().toLowerCase();
+          if (email === ADMIN_EMAIL) {
+            verifiedAdminTokens.set(token, { email, expiresAt: Date.now() + 300000 });
+            return { ok: true, email };
+          }
+        }
+      } catch {
+        return { ok: false };
+      }
+    }
+    return { ok: false };
+  }
 
   async function refreshSessionToken(sid, session, reqOrigin) {
     if (!session || !session.refreshToken || !googleClientId || !googleClientSecret) {
@@ -670,6 +740,111 @@ function createServer(options = {}) {
             : '',
           items,
         });
+      }
+
+      // --- Customer Registry, Support Tickets & Owner Admin APIs ---
+
+      if (pathname === '/api/customers/sync' && method === 'POST') {
+        const body = await collectJsonBody(req, 256 * 1024);
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!email) {
+          return sendJson(res, 400, { error: 'Customer email zaroori hai.' });
+        }
+
+        const list = readJsonArray(customersFile);
+        const idx = list.findIndex((c) => String(c.email || '').toLowerCase() === email);
+        const existing = idx !== -1 ? list[idx] : {};
+        const now = new Date().toISOString();
+
+        const pickStr = (incoming, prev = '') => {
+          if (incoming === undefined || incoming === null) return String(prev || '');
+          const s = String(incoming).trim();
+          return s || String(prev || '');
+        };
+
+        const record = {
+          email,
+          name: pickStr(body.name, existing.name || 'User').slice(0, 80),
+          picture: pickStr(body.picture, existing.picture).slice(0, 500),
+          shopName: pickStr(body.shopName, existing.shopName).slice(0, 100),
+          phone: pickStr(body.phone, existing.phone).slice(0, 30),
+          city: pickStr(body.city, existing.city).slice(0, 80),
+          businessType: pickStr(body.businessType, existing.businessType).slice(0, 60),
+          device: pickStr(body.device, existing.device || 'Web').slice(0, 40),
+          joinedAt: existing.joinedAt || now,
+          lastActive: now,
+        };
+
+        if (idx !== -1) list[idx] = record;
+        else list.unshift(record);
+
+        writeJsonArray(customersFile, list);
+        forwardToWebhook({ event: 'customer_sync', customer: record });
+        return sendJson(res, 200, { ok: true, customer: record });
+      }
+
+      if (pathname === '/api/support-ticket' && method === 'POST') {
+        const body = await collectJsonBody(req, 128 * 1024);
+        const message = String(body.message || '').trim();
+        if (!message) {
+          return sendJson(res, 400, { error: 'Kripya apna sawal ya message likhein.' });
+        }
+
+        const ticket = {
+          id: 'tkt_' + crypto.randomBytes(5).toString('hex'),
+          name: String(body.name || 'Guest User').trim().slice(0, 80),
+          email: String(body.email || '').trim().toLowerCase().slice(0, 120),
+          phone: String(body.phone || '').trim().slice(0, 30),
+          shopName: String(body.shopName || '').trim().slice(0, 100),
+          message: message.slice(0, 2000),
+          device: String(body.device || 'Web').trim().slice(0, 40),
+          status: 'open',
+          createdAt: new Date().toISOString(),
+        };
+
+        const tickets = readJsonArray(ticketsFile);
+        tickets.unshift(ticket);
+        writeJsonArray(ticketsFile, tickets);
+        forwardToWebhook({ event: 'support_ticket', ticket });
+        return sendJson(res, 201, { ok: true, ticket });
+      }
+
+      if (pathname === '/api/admin/customers' && method === 'GET') {
+        const auth = await verifyAdminRequest(req);
+        if (!auth.ok) {
+          return sendJson(res, 403, { error: 'Sirf owner admin ke liye access hai.' });
+        }
+        const customers = readJsonArray(customersFile).sort(
+          (a, b) => new Date(b.lastActive || 0) - new Date(a.lastActive || 0)
+        );
+        return sendJson(res, 200, { customers });
+      }
+
+      if (pathname === '/api/admin/support-tickets' && method === 'GET') {
+        const auth = await verifyAdminRequest(req);
+        if (!auth.ok) {
+          return sendJson(res, 403, { error: 'Sirf owner admin ke liye access hai.' });
+        }
+        const tickets = readJsonArray(ticketsFile).sort(
+          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+        return sendJson(res, 200, { tickets });
+      }
+
+      const tktPatchMatch = /^\/api\/admin\/support-tickets\/([^/]+)$/.exec(pathname);
+      if (tktPatchMatch && method === 'PATCH') {
+        const auth = await verifyAdminRequest(req);
+        if (!auth.ok) {
+          return sendJson(res, 403, { error: 'Sirf owner admin ke liye access hai.' });
+        }
+        const tktId = decodeURIComponent(tktPatchMatch[1]);
+        const body = await collectJsonBody(req, 16 * 1024);
+        const tickets = readJsonArray(ticketsFile);
+        const target = tickets.find((t) => t.id === tktId);
+        if (!target) return sendJson(res, 404, { error: 'Ticket nahi mila.' });
+        target.status = body.status === 'resolved' ? 'resolved' : 'open';
+        writeJsonArray(ticketsFile, tickets);
+        return sendJson(res, 200, { ok: true, ticket: target });
       }
 
       if (pathname.startsWith('/api/')) {

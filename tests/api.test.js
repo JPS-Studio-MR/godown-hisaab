@@ -435,6 +435,8 @@ test('server serves notices.json with notifications & carouselAds and clean head
     const notices = await noticesRes.json();
     assert.ok(Array.isArray(notices.notifications) && notices.notifications.length >= 1);
     assert.ok(Array.isArray(notices.carouselAds) && notices.carouselAds.length >= 2);
+    assert.ok(notices.supportWhatsapp);
+    assert.equal(notices.supportEmail, 'pawansaini0064@gmail.com');
 
     const htmlRes = await fetch(`${ctx.baseUrl}/`);
     assert.equal(htmlRes.status, 200);
@@ -444,7 +446,11 @@ test('server serves notices.json with notifications & carouselAds and clean head
     assert.ok(html.includes('id="btnNotificationBell"'));
     assert.ok(html.includes('id="promoCarouselSection"'));
     assert.ok(html.includes('id="noticesModal"'));
+    assert.ok(html.includes('id="businessProfileModal"'));
+    assert.ok(html.includes('id="supportModal"'));
+    assert.ok(html.includes('id="adminModal"'));
     assert.ok(html.includes('href="/privacy.html"'));
+    assert.ok(html.includes('href="/about.html"'));
     assert.ok(!html.includes('appDataFolder'));
     assert.ok(!html.includes('godown_hisaab_data.json'));
     assert.ok(!html.includes('Scope:'));
@@ -455,7 +461,128 @@ test('server serves notices.json with notifications & carouselAds and clean head
     assert.ok(privHtml.includes('Privacy Policy — Godown Hisaab'));
     assert.ok(privHtml.includes('pawansaini0064@gmail.com'));
     assert.ok(privHtml.includes('Limited Use'));
+
+    const aboutRes = await fetch(`${ctx.baseUrl}/about.html`);
+    assert.equal(aboutRes.status, 200);
+    const aboutHtml = await aboutRes.text();
+    assert.ok(aboutHtml.includes('Customer Support'));
   } finally {
     await ctx.close();
+  }
+});
+
+test('Customer sync, support tickets, webhook forwarding, and owner-only Admin APIs work cleanly', async () => {
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'godown-crm-'));
+  const webhookCalls = [];
+
+  const fakeFetch = async (url, options = {}) => {
+    if (url === 'https://hooks.example.com/sheet') {
+      webhookCalls.push(JSON.parse(options.body));
+      return new Response('ok', { status: 200 });
+    }
+    if (url === 'https://www.googleapis.com/oauth2/v3/userinfo') {
+      const auth = options.headers?.Authorization || '';
+      if (auth === 'Bearer owner_token') {
+        return new Response(JSON.stringify({ email: 'pawansaini0064@gmail.com' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ email: 'random@example.com' }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const ctx = await startTestServer({
+    dataDir: tmpDir,
+    customerSheetWebhook: 'https://hooks.example.com/sheet',
+    fetchFn: fakeFetch,
+  });
+
+  try {
+    // 1. Sync customer twice -> deduplicated by email & preserves joinedAt
+    const c1 = await fetch(`${ctx.baseUrl}/api/customers/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ramesh',
+        email: 'Ramesh@Shop.com',
+        shopName: 'Ramesh Kirana',
+        phone: '9876543210',
+        city: 'Jaipur',
+        businessType: 'Kirana Store',
+        device: 'iOS',
+      }),
+    });
+    assert.equal(c1.status, 200);
+    const d1 = await c1.json();
+    assert.equal(d1.customer.email, 'ramesh@shop.com');
+
+    const c2 = await fetch(`${ctx.baseUrl}/api/customers/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ramesh Gupta',
+        email: 'ramesh@shop.com',
+        device: 'Android',
+      }),
+    });
+    const d2 = await c2.json();
+    assert.equal(d2.customer.shopName, 'Ramesh Kirana');
+    assert.equal(d2.customer.joinedAt, d1.customer.joinedAt);
+
+    // 2. Submit support ticket
+    const tRes = await fetch(`${ctx.baseUrl}/api/support-ticket`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Ramesh',
+        phone: '9876543210',
+        shopName: 'Ramesh Kirana',
+        message: 'Need help with GST bill scan.',
+      }),
+    });
+    assert.equal(tRes.status, 201);
+    const tData = await tRes.json();
+    assert.equal(tData.ticket.status, 'open');
+
+    // 3. Non-admin gets 403
+    const nonAdminRes = await fetch(`${ctx.baseUrl}/api/admin/customers`, {
+      headers: { Authorization: 'Bearer other_user_token' },
+    });
+    assert.equal(nonAdminRes.status, 403);
+
+    // 4. Owner (pawansaini0064@gmail.com) gets customers & support tickets
+    const adminCustRes = await fetch(`${ctx.baseUrl}/api/admin/customers`, {
+      headers: { Authorization: 'Bearer owner_token' },
+    });
+    assert.equal(adminCustRes.status, 200);
+    const adminCust = await adminCustRes.json();
+    assert.equal(adminCust.customers.length, 1);
+    assert.equal(adminCust.customers[0].shopName, 'Ramesh Kirana');
+
+    const adminTktRes = await fetch(`${ctx.baseUrl}/api/admin/support-tickets`, {
+      headers: { Authorization: 'Bearer owner_token' },
+    });
+    assert.equal(adminTktRes.status, 200);
+    const adminTkt = await adminTktRes.json();
+    assert.equal(adminTkt.tickets.length, 1);
+
+    // 5. Mark ticket resolved
+    const patchRes = await fetch(`${ctx.baseUrl}/api/admin/support-tickets/${adminTkt.tickets[0].id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner_token' },
+      body: JSON.stringify({ status: 'resolved' }),
+    });
+    assert.equal(patchRes.status, 200);
+    assert.equal((await patchRes.json()).ticket.status, 'resolved');
+
+    // 6. Webhook received all 3 events
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(webhookCalls.length, 3);
+    assert.equal(webhookCalls[2].event, 'support_ticket');
+  } finally {
+    await ctx.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
