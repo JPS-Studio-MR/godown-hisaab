@@ -114,6 +114,27 @@
     return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
   }
 
+  function computePerPcsRate(unitRate, piecesPerUnit) {
+    const rate = Number(unitRate || 0);
+    const pack = Number(piecesPerUnit || 0);
+    if (!Number.isFinite(rate) || rate <= 0 || !Number.isFinite(pack) || pack < 1) {
+      return 0;
+    }
+    return roundMoney(rate / pack);
+  }
+
+  function computeBulkAndLooseTotal(mainQty, loosePcs, unitRate, piecesPerUnit) {
+    const main = Math.max(0, Number(mainQty || 0));
+    const loose = Math.max(0, Math.round(Number(loosePcs || 0)));
+    const rate = Math.max(0, Number(unitRate || 0));
+    const pack = Number(piecesPerUnit || 0);
+    if (pack >= 1) {
+      const perPcs = rate / pack;
+      return roundMoney(main * rate + loose * perPcs);
+    }
+    return roundMoney(main * rate);
+  }
+
   function todayDateStr() {
     const now = new Date();
     const y = now.getFullYear();
@@ -292,14 +313,131 @@
         ? Number(existing.piecesPerUnit || 0)
         : 0;
 
-    let nextStock = Number(existing.stock || 0);
-    let nextLooseStock = isBulkUnit(nextUnit) ? Math.max(0, Math.round(Number(existing.looseStock || 0))) : 0;
+    const oldStock = roundQty(existing.stock || 0);
+    const oldLoose = Math.max(0, Math.round(Number(existing.looseStock || 0)));
+    const oldPack = isBulkUnit(existing.unit) ? Math.max(0, Number(existing.piecesPerUnit || 0)) : 0;
+
+    let nextStock = oldStock;
+    let nextLooseStock = isBulkUnit(nextUnit) ? oldLoose : 0;
     if (nextPack > 0 && nextLooseStock > 0) {
       nextStock = roundQty(nextStock + nextLooseStock / nextPack);
       nextLooseStock = 0;
     }
 
+    const hasStockOverride =
+      payload?.currentStock !== undefined || payload?.currentLoosePcs !== undefined;
+    let adjustmentTxn = null;
     const now = new Date().toISOString();
+
+    if (hasStockOverride) {
+      const reqMain =
+        payload.currentStock !== undefined ? roundQty(payload.currentStock) : oldStock;
+      const reqLoose =
+        isBulkUnit(nextUnit) && payload.currentLoosePcs !== undefined
+          ? Math.max(0, Math.round(Number(payload.currentLoosePcs)))
+          : nextLooseStock;
+
+      if (!Number.isFinite(reqMain) || reqMain < 0 || !Number.isFinite(reqLoose) || reqLoose < 0) {
+        throw new AppError('Current stock 0 ya usse zyada hona chahiye.');
+      }
+
+      if (nextPack >= 1) {
+        const newTotalPcs = Math.round(reqMain * nextPack + reqLoose);
+        nextStock = roundQty(newTotalPcs / nextPack);
+        nextLooseStock = 0;
+
+        const oldTotalPcs =
+          oldPack >= 1
+            ? Math.round(oldStock * oldPack + oldLoose)
+            : Math.round(oldStock * nextPack + oldLoose);
+
+        if (newTotalPcs !== oldTotalPcs) {
+          const deltaPcs = newTotalPcs - oldTotalPcs;
+          const absPcs = Math.abs(deltaPcs);
+          const adjQty = roundQty(absPcs / nextPack);
+          const adjMain = Math.floor(absPcs / nextPack);
+          const adjLoose = absPcs % nextPack;
+          const oldDisp = formatStockDisplay({
+            stock: oldStock,
+            unit: existing.unit,
+            piecesPerUnit: oldPack,
+            looseStock: oldLoose,
+          });
+          const newDisp = formatStockDisplay({
+            stock: nextStock,
+            unit: nextUnit,
+            piecesPerUnit: nextPack,
+            looseStock: 0,
+          });
+          adjustmentTxn = {
+            id: createId('txn'),
+            itemId: existing.id,
+            itemName: name,
+            unit: nextUnit,
+            type: deltaPcs > 0 ? 'IN' : 'OUT',
+            reason: 'ADJUSTMENT',
+            qty: adjQty,
+            mainQty: adjMain,
+            loosePcs: adjLoose,
+            rate: buyPrice,
+            total: roundMoney(adjQty * buyPrice),
+            beforeStock: oldStock,
+            afterStock: nextStock,
+            beforeLooseStock: oldLoose,
+            afterLooseStock: 0,
+            party: 'Manual Edit',
+            note: `Stock Adjustment (Manual Edit): ${oldDisp} → ${newDisp}`,
+            date: todayDateStr(),
+            createdAt: now,
+          };
+        }
+      } else {
+        nextStock = reqMain;
+        nextLooseStock = isBulkUnit(nextUnit) ? reqLoose : 0;
+        const mainChanged = Math.abs(nextStock - oldStock) > 1e-6;
+        const looseChanged = nextLooseStock !== oldLoose;
+        if (mainChanged || looseChanged) {
+          const increased =
+            nextStock > oldStock || (Math.abs(nextStock - oldStock) <= 1e-6 && nextLooseStock > oldLoose);
+          const adjQty = roundQty(Math.abs(nextStock - oldStock));
+          const adjLoose = Math.abs(nextLooseStock - oldLoose);
+          const oldDisp = formatStockDisplay({
+            stock: oldStock,
+            unit: existing.unit,
+            piecesPerUnit: oldPack,
+            looseStock: oldLoose,
+          });
+          const newDisp = formatStockDisplay({
+            stock: nextStock,
+            unit: nextUnit,
+            piecesPerUnit: 0,
+            looseStock: nextLooseStock,
+          });
+          adjustmentTxn = {
+            id: createId('txn'),
+            itemId: existing.id,
+            itemName: name,
+            unit: nextUnit,
+            type: increased ? 'IN' : 'OUT',
+            reason: 'ADJUSTMENT',
+            qty: adjQty,
+            mainQty: adjQty,
+            loosePcs: adjLoose,
+            rate: buyPrice,
+            total: roundMoney(adjQty * buyPrice),
+            beforeStock: oldStock,
+            afterStock: nextStock,
+            beforeLooseStock: oldLoose,
+            afterLooseStock: nextLooseStock,
+            party: 'Manual Edit',
+            note: `Stock Adjustment (Manual Edit): ${oldDisp} → ${newDisp}`,
+            date: todayDateStr(),
+            createdAt: now,
+          };
+        }
+      }
+    }
+
     const updated = {
       ...existing,
       name,
@@ -324,9 +462,12 @@
 
     const nextItems = state.items.slice();
     nextItems[idx] = updated;
-    const nextTransactions = state.transactions.map((t) =>
+    let nextTransactions = state.transactions.map((t) =>
       t.itemId === id ? { ...t, itemName: updated.name, unit: updated.unit } : t
     );
+    if (adjustmentTxn) {
+      nextTransactions = [adjustmentTxn, ...nextTransactions];
+    }
 
     return {
       state: {
@@ -336,6 +477,7 @@
         updatedAt: now,
       },
       item: updated,
+      adjustmentTransaction: adjustmentTxn,
     };
   }
 
@@ -537,6 +679,166 @@
         updatedAt: now,
       },
       deletedId: txnId,
+      item: updatedItem,
+    };
+  }
+
+  function editTransactionInState(rawState, txnId, payload) {
+    const state = normalizeState(rawState);
+    const txnIdx = state.transactions.findIndex((t) => t.id === txnId);
+    if (txnIdx === -1) {
+      throw new AppError('Entry nahi mili.', 404);
+    }
+
+    const existingTxn = state.transactions[txnIdx];
+    const itemIdx = state.items.findIndex((it) => it.id === existingTxn.itemId);
+    if (itemIdx === -1) {
+      throw new AppError('Is entry ka item godown mein nahi mila.', 404);
+    }
+
+    const item = state.items[itemIdx];
+    const pack = isBulkUnit(item.unit) ? Math.max(0, Number(item.piecesPerUnit || 0)) : 0;
+
+    const rawQty = payload?.qty !== undefined ? Number(payload.qty) : Number(existingTxn.mainQty ?? existingTxn.qty ?? 0);
+    const rawLoose =
+      isBulkUnit(item.unit) && payload?.loosePcs !== undefined
+        ? Math.round(Number(payload.loosePcs || 0))
+        : isBulkUnit(item.unit)
+        ? Math.round(Number(existingTxn.loosePcs || 0))
+        : 0;
+
+    if (!Number.isFinite(rawQty) || rawQty < 0 || !Number.isFinite(rawLoose) || rawLoose < 0) {
+      throw new AppError('Quantity invalid hai.');
+    }
+
+    const newMainQty = roundQty(rawQty);
+    const newLoosePcs = isBulkUnit(item.unit) ? rawLoose : 0;
+    if (newMainQty <= 0 && newLoosePcs <= 0) {
+      throw new AppError('Quantity 0 se zyada honi chahiye.');
+    }
+
+    const newRate =
+      payload?.rate !== undefined && payload.rate !== ''
+        ? roundMoney(payload.rate)
+        : roundMoney(existingTxn.rate || 0);
+    if (!Number.isFinite(newRate) || newRate < 0) {
+      throw new AppError('Rate negative nahi ho sakta.');
+    }
+
+    let nextItemStock = Number(item.stock || 0);
+    let nextItemLoose = Math.max(0, Math.round(Number(item.looseStock || 0)));
+    let newEffectiveQty = newMainQty;
+
+    if (pack >= 1) {
+      const oldPcs =
+        Math.abs(Number(existingTxn.qty || 0) - Number(existingTxn.mainQty || 0)) < 1e-6 &&
+        Number(existingTxn.loosePcs || 0) > 0
+          ? Math.round(Number(existingTxn.mainQty || 0) * pack + Number(existingTxn.loosePcs || 0))
+          : Math.round(Number(existingTxn.qty || 0) * pack);
+      const newPcs = Math.round(newMainQty * pack + newLoosePcs);
+      const oldSignedPcs = existingTxn.type === 'IN' ? oldPcs : -oldPcs;
+      const newSignedPcs = existingTxn.type === 'IN' ? newPcs : -newPcs;
+      const curTotalPcs = Math.round(nextItemStock * pack + nextItemLoose);
+      const nextTotalPcs = curTotalPcs - oldSignedPcs + newSignedPcs;
+
+      if (nextTotalPcs < 0) {
+        throw new AppError(
+          `Stock 0 se kam nahi ho sakta! "${item.name}" ka current stock ${formatStockDisplay(item)} hai.`
+        );
+      }
+
+      nextItemStock = roundQty(nextTotalPcs / pack);
+      nextItemLoose = 0;
+      newEffectiveQty = roundQty(newPcs / pack);
+    } else {
+      const oldSignedMain = existingTxn.type === 'IN' ? Number(existingTxn.qty || 0) : -Number(existingTxn.qty || 0);
+      const oldSignedLoose =
+        existingTxn.type === 'IN'
+          ? Math.round(Number(existingTxn.loosePcs || 0))
+          : -Math.round(Number(existingTxn.loosePcs || 0));
+      const newSignedMain = existingTxn.type === 'IN' ? newMainQty : -newMainQty;
+      const newSignedLoose = existingTxn.type === 'IN' ? newLoosePcs : -newLoosePcs;
+
+      nextItemStock = roundQty(nextItemStock - oldSignedMain + newSignedMain);
+      nextItemLoose = Math.round(nextItemLoose - oldSignedLoose + newSignedLoose);
+
+      if (nextItemStock < -1e-5 || nextItemLoose < 0) {
+        throw new AppError(
+          `Stock 0 se kam nahi ho sakta! "${item.name}" ka current stock ${formatStockDisplay(item)} hai.`
+        );
+      }
+      if (nextItemStock < 0) nextItemStock = 0;
+      newEffectiveQty = newMainQty;
+    }
+
+    const now = new Date().toISOString();
+    const dateInput = payload?.date !== undefined ? String(payload.date || '').trim() : existingTxn.date;
+    const nextDate = /^\d{4}-\d{2}-\d{2}$/.test(dateInput) ? dateInput : existingTxn.date;
+
+    const updatedTxn = {
+      ...existingTxn,
+      qty: newEffectiveQty,
+      mainQty: newMainQty,
+      loosePcs: newLoosePcs,
+      rate: newRate,
+      total: roundMoney(newEffectiveQty * newRate),
+      party: payload?.party !== undefined ? String(payload.party || '').trim() : existingTxn.party,
+      note: payload?.note !== undefined ? String(payload.note || '').trim() : existingTxn.note,
+      date: nextDate,
+      updatedAt: now,
+    };
+
+    const nextTransactions = state.transactions.slice();
+    nextTransactions[txnIdx] = updatedTxn;
+
+    // Recompute running stock balances backward from nextItemStock for this item's transactions
+    let cursorStock = nextItemStock;
+    let cursorLoose = nextItemLoose;
+    for (let i = 0; i < nextTransactions.length; i += 1) {
+      const t = nextTransactions[i];
+      if (t.itemId !== item.id) continue;
+      const afterStock = cursorStock;
+      const afterLoose = cursorLoose;
+      const tQty = Number(t.qty || 0);
+      const tLoose = pack === 0 ? Math.round(Number(t.loosePcs || 0)) : 0;
+
+      const beforeStock =
+        t.type === 'IN' ? roundQty(Math.max(0, afterStock - tQty)) : roundQty(afterStock + tQty);
+      const beforeLoose =
+        pack === 0
+          ? t.type === 'IN'
+            ? Math.max(0, afterLoose - tLoose)
+            : afterLoose + tLoose
+          : 0;
+
+      nextTransactions[i] = {
+        ...t,
+        beforeStock,
+        afterStock,
+        beforeLooseStock: beforeLoose,
+        afterLooseStock: afterLoose,
+      };
+      cursorStock = beforeStock;
+      cursorLoose = beforeLoose;
+    }
+
+    const updatedItem = {
+      ...item,
+      stock: nextItemStock,
+      looseStock: nextItemLoose,
+      updatedAt: now,
+    };
+    const nextItems = state.items.slice();
+    nextItems[itemIdx] = updatedItem;
+
+    return {
+      state: {
+        ...state,
+        items: nextItems,
+        transactions: nextTransactions,
+        updatedAt: now,
+      },
+      transaction: nextTransactions[txnIdx],
       item: updatedItem,
     };
   }
@@ -785,6 +1087,8 @@
     roundDisplayQty,
     formatStockDisplay,
     roundMoney,
+    computePerPcsRate,
+    computeBulkAndLooseTotal,
     todayDateStr,
     normalizeState,
     addItemToState,
@@ -792,6 +1096,7 @@
     deleteItemFromState,
     recordTransactionInState,
     deleteTransactionFromState,
+    editTransactionInState,
     sanitizeImportPayload,
     createDemoData,
   };

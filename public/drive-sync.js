@@ -83,10 +83,11 @@
     const email = String(raw.email || '').trim();
     const shopName = String(raw.shopName || '').trim();
     const phone = String(raw.phone || '').trim();
+    const address = String(raw.address || '').trim();
     const city = String(raw.city || '').trim();
     const businessType = String(raw.businessType || '').trim();
     const updatedAt = String(raw.updatedAt || raw.profileUpdatedAt || '').trim();
-    if (!ownerName && !email && !shopName && !phone && !city && !businessType) {
+    if (!ownerName && !email && !shopName && !phone && !address && !city && !businessType) {
       return null;
     }
     return {
@@ -94,8 +95,9 @@
       email,
       shopName,
       phone,
+      address,
       city,
-      businessType: businessType || (shopName || phone || city ? 'Wholesaler' : ''),
+      businessType: businessType || (shopName || phone || address || city ? 'Wholesaler' : ''),
       updatedAt,
     };
   }
@@ -105,6 +107,7 @@
     return Boolean(
       String(bp.shopName || '').trim() ||
         String(bp.phone || '').trim() ||
+        String(bp.address || '').trim() ||
         String(bp.city || '').trim()
     );
   }
@@ -140,6 +143,7 @@
       email: pick(primary.email, fallback.email),
       shopName: pick(primary.shopName, fallback.shopName),
       phone: pick(primary.phone, fallback.phone),
+      address: pick(primary.address, fallback.address),
       city: pick(primary.city, fallback.city),
       businessType: pick(primary.businessType, fallback.businessType) || 'Wholesaler',
       updatedAt: pTs >= fTs ? primary.updatedAt || fallback.updatedAt : fallback.updatedAt || primary.updatedAt,

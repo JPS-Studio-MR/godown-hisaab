@@ -8,11 +8,14 @@
     smartAlphabetSearch,
     formatStockDisplay,
     roundDisplayQty,
+    computePerPcsRate,
+    computeBulkAndLooseTotal,
     addItemToState,
     updateItemInState,
     deleteItemFromState,
     recordTransactionInState,
     deleteTransactionFromState,
+    editTransactionInState,
     sanitizeImportPayload,
     createDemoData,
     normalizeState,
@@ -36,12 +39,15 @@
 
   const SESSION_STORAGE_KEY = 'godown_byod_session_v1';
   const USER_PROFILE_KEY = 'gh_user_profile';
-  const BIZ_PROFILE_PREFIX = 'gh_business_profile_v1_';
+  const BIZ_PROFILE_PREFIX = 'godown_profile_';
+  const STOCK_CACHE_PREFIX = 'godown_stock_';
+  const LEDGER_CACHE_PREFIX = 'godown_ledger_';
+  const CUSTOM_CATS_PREFIX = 'godown_custom_cats_';
   const PROFILE_PROMPTED_PREFIX = 'gh_profile_prompted_v1_';
   const ADMIN_EMAIL = 'pawansaini0064@gmail.com';
   const CACHE_PREFIX = 'godown_byod_cache_v1_';
   const PENDING_SYNC_PREFIX = 'godown_pending_sync_v1_';
-  const LAST_SYNC_KEY = 'godown_last_sync_at_v1';
+  const LAST_SYNC_PREFIX = 'godown_last_sync_at_v1_';
   const DEMO_SEEN_KEY = 'godown_demo_seen_v1';
 
   const DEFAULT_CATEGORIES = [
@@ -157,6 +163,7 @@
       colBalance: 'Stock Balance',
       colPartyNote: 'Party / Note',
       colUndo: 'Undo',
+      colActions: 'Actions',
       colItemName: 'Item Name',
       colPeriodIn: 'Period In',
       colPeriodOut: 'Period Out',
@@ -314,6 +321,7 @@
       colBalance: 'Stock Balance',
       colPartyNote: 'Party / Note',
       colUndo: 'Undo',
+      colActions: 'Actions',
       colItemName: 'Item Name',
       colPeriodIn: 'Period Maal Aaya',
       colPeriodOut: 'Period Maal Bika',
@@ -471,6 +479,7 @@
       colBalance: 'स्टॉक बैलेंस',
       colPartyNote: 'पार्टी / नोट',
       colUndo: 'वापस लें',
+      colActions: 'कार्रवाई',
       colItemName: 'आइटम का नाम',
       colPeriodIn: 'अवधि में आया',
       colPeriodOut: 'अवधि में बिका',
@@ -628,6 +637,7 @@
       colBalance: 'ਸਟਾਕ ਬੈਲੇਂਸ',
       colPartyNote: 'ਪਾਰਟੀ / ਨੋਟ',
       colUndo: 'ਵਾਪਸ ਲਓ',
+      colActions: 'ਕਾਰਵਾਈ',
       colItemName: 'ਆਈਟਮ ਨਾਮ',
       colPeriodIn: 'ਮਿਆਦ ਵਿੱਚ ਆਇਆ',
       colPeriodOut: 'ਮਿਆਦ ਵਿੱਚ ਵਿਕਿਆ',
@@ -782,7 +792,7 @@
   let currentUser = null;
   let driveFileId = '';
   let driveModifiedTime = '';
-  let lastSyncAt = Number(localStorage.getItem(LAST_SYNC_KEY) || 0);
+  let lastSyncAt = 0;
   let deferredInstallPrompt = null;
   let currentLang = ['english', 'hinglish', 'hindi', 'punjabi'].includes(localStorage.getItem('godown_lang'))
     ? localStorage.getItem('godown_lang')
@@ -921,13 +931,38 @@
 
   // --- Local Cache, Pending Queue & Session ---
 
+  function userEmailKey(userOrEmail) {
+    const raw = typeof userOrEmail === 'string' ? userOrEmail : userOrEmail?.email || userOrEmail?.sub || '';
+    return String(raw).trim().toLowerCase();
+  }
+
   function cacheKeyForUser(user) {
-    const uid = user?.sub || user?.email || 'default';
+    const uid = userEmailKey(user) || 'anon';
     return `${CACHE_PREFIX}${uid}`;
   }
 
+  function stockStorageKey(user) {
+    const uid = userEmailKey(user) || 'anon';
+    return `${STOCK_CACHE_PREFIX}${uid}`;
+  }
+
+  function ledgerStorageKey(user) {
+    const uid = userEmailKey(user) || 'anon';
+    return `${LEDGER_CACHE_PREFIX}${uid}`;
+  }
+
+  function customCatsStorageKey(user) {
+    const uid = userEmailKey(user) || 'anon';
+    return `${CUSTOM_CATS_PREFIX}${uid}`;
+  }
+
+  function lastSyncStorageKey(user) {
+    const uid = userEmailKey(user) || 'anon';
+    return `${LAST_SYNC_PREFIX}${uid}`;
+  }
+
   function pendingKeyForUser(user) {
-    const uid = user?.sub || user?.email || 'default';
+    const uid = userEmailKey(user) || 'anon';
     return `${PENDING_SYNC_PREFIX}${uid}`;
   }
 
@@ -949,14 +984,15 @@
   }
 
   function bizProfileStorageKey(email) {
-    const clean = String(email || '').trim().toLowerCase();
-    return `${BIZ_PROFILE_PREFIX}${clean || 'default'}`;
+    const clean = userEmailKey(email);
+    return clean ? `${BIZ_PROFILE_PREFIX}${clean}` : '';
   }
 
   function loadStoredBusinessProfile(email) {
     try {
       const key = bizProfileStorageKey(email);
-      const raw = localStorage.getItem(key) || localStorage.getItem(`${BIZ_PROFILE_PREFIX}default`);
+      if (!key) return null;
+      const raw = localStorage.getItem(key);
       return raw ? normalizeBusinessProfile(JSON.parse(raw)) : null;
     } catch {
       return null;
@@ -965,33 +1001,47 @@
 
   function saveStoredBusinessProfile(bp) {
     const normalized = normalizeBusinessProfile(bp);
-    if (!normalized) return;
+    if (!normalized || !normalized.email) return;
     try {
-      if (normalized.email) {
-        localStorage.setItem(bizProfileStorageKey(normalized.email), JSON.stringify(normalized));
+      const key = bizProfileStorageKey(normalized.email);
+      if (key) {
+        localStorage.setItem(key, JSON.stringify(normalized));
       }
-      localStorage.setItem(`${BIZ_PROFILE_PREFIX}default`, JSON.stringify(normalized));
     } catch {}
   }
 
   function saveLocalCache(user, nextState) {
-    if (!user) return;
+    if (!user || !userEmailKey(user)) return;
     try {
       const payload = buildDriveSnapshot(nextState);
       localStorage.setItem(cacheKeyForUser(user), JSON.stringify(payload));
+      localStorage.setItem(stockStorageKey(user), JSON.stringify(payload.items || []));
+      localStorage.setItem(ledgerStorageKey(user), JSON.stringify(payload.transactions || []));
     } catch {}
   }
 
   function readLocalCache(user) {
-    if (!user) return null;
+    if (!user || !userEmailKey(user)) return null;
     try {
       const raw = localStorage.getItem(cacheKeyForUser(user));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      const normalized = normalizeState(parsed);
-      const bp = normalizeBusinessProfile(parsed?.businessProfile);
-      if (bp) normalized.businessProfile = bp;
-      return normalized;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const normalized = normalizeState(parsed);
+        const bp = normalizeBusinessProfile(parsed?.businessProfile);
+        if (bp && (!bp.email || userEmailKey(bp.email) === userEmailKey(user))) {
+          normalized.businessProfile = bp;
+        }
+        return normalized;
+      }
+      const rawStock = localStorage.getItem(stockStorageKey(user));
+      const rawLedger = localStorage.getItem(ledgerStorageKey(user));
+      if (rawStock || rawLedger) {
+        return normalizeState({
+          items: rawStock ? JSON.parse(rawStock) : [],
+          transactions: rawLedger ? JSON.parse(rawLedger) : [],
+        });
+      }
+      return null;
     } catch {
       return null;
     }
@@ -1014,24 +1064,33 @@
   }
 
   function extractCurrentBusinessProfile(user = currentUser) {
-    const email = user?.email || loadUserProfile()?.email || '';
+    const email = user?.email || '';
+    if (!email) return null;
     const storedBp = loadStoredBusinessProfile(email);
     const userBp = normalizeBusinessProfile({
       ownerName: user?.name || '',
       email,
       shopName: user?.shopName || '',
       phone: user?.phone || '',
+      address: user?.address || '',
       city: user?.city || '',
       businessType: user?.businessType || '',
       updatedAt: user?.profileUpdatedAt || user?.updatedAt || '',
     });
-    const stateBp = normalizeBusinessProfile(state?.businessProfile);
+    const rawStateBp = normalizeBusinessProfile(state?.businessProfile);
+    const stateBp =
+      rawStateBp && (!rawStateBp.email || userEmailKey(rawStateBp.email) === userEmailKey(email))
+        ? rawStateBp
+        : null;
     return mergeBusinessProfiles(mergeBusinessProfiles(userBp, stateBp), storedBp);
   }
 
   function loadSavedCustomCategories() {
+    if (!currentUser || !userEmailKey(currentUser)) {
+      return normalizeCategoriesList(state?.customCategories);
+    }
     try {
-      const raw = localStorage.getItem(CUSTOM_CATEGORIES_KEY);
+      const raw = localStorage.getItem(customCatsStorageKey(currentUser));
       const localList = raw ? JSON.parse(raw) : [];
       return normalizeCategoriesList([
         ...(Array.isArray(localList) ? localList : []),
@@ -1045,9 +1104,11 @@
 
   function persistCustomCategoriesList(list) {
     const merged = normalizeCategoriesList(list);
-    try {
-      localStorage.setItem(CUSTOM_CATEGORIES_KEY, JSON.stringify(merged));
-    } catch {}
+    if (currentUser && userEmailKey(currentUser)) {
+      try {
+        localStorage.setItem(customCatsStorageKey(currentUser), JSON.stringify(merged));
+      } catch {}
+    }
     state = { ...normalizeState(state), customCategories: merged };
     if (currentUser) {
       currentUser = { ...currentUser, customCategories: merged };
@@ -1089,9 +1150,12 @@
   }
 
   function mergeUserProfile(base, existing, options = {}) {
-    const prev = existing || loadUserProfile() || {};
+    const baseEmail = userEmailKey(base?.email);
+    const existingEmail = userEmailKey(existing?.email);
+    const sameAccount = !baseEmail || !existingEmail || baseEmail === existingEmail;
+    const prev = sameAccount ? existing || {} : {};
     const email = String(base?.email || prev.email || '').trim();
-    const storedBp = options.skipStorage ? null : loadStoredBusinessProfile(email);
+    const storedBp = options.skipStorage || !email ? null : loadStoredBusinessProfile(email);
     const pickNonEmpty = (...vals) => {
       for (const v of vals) {
         const s = String(v ?? '').trim();
@@ -1104,22 +1168,23 @@
     const prevBp = normalizeBusinessProfile(prev);
     const mergedBp = mergeBusinessProfiles(mergeBusinessProfiles(prevBp, storedBp), baseBp);
 
-    const merged = {
+    return {
       sub: pickNonEmpty(base?.sub, prev.sub),
       name: pickNonEmpty(mergedBp?.ownerName, base?.name, prev.name) || 'User',
       email,
-      picture: pickNonEmpty(base?.picture, prev.picture),
+      picture: pickNonEmpty(base?.picture, base?.photo, prev.picture, prev.photo),
       shopName: mergedBp?.shopName || '',
       phone: mergedBp?.phone || '',
+      address: mergedBp?.address || '',
       city: mergedBp?.city || '',
       businessType: mergedBp?.businessType || 'Wholesaler',
+      status: base?.status || prev.status || 'active',
       profileUpdatedAt: mergedBp?.updatedAt || base?.profileUpdatedAt || prev.profileUpdatedAt || '',
     };
-    return merged;
   }
 
   function saveUserProfile(profile) {
-    if (!profile) return;
+    if (!profile || !profile.email) return;
     try {
       localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(profile));
       if (hasBusinessDetails(profile) || profile.profileUpdatedAt) {
@@ -1161,11 +1226,35 @@
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(USER_PROFILE_KEY);
+      localStorage.removeItem('gh_business_profile_v1_default');
+      localStorage.removeItem('godown_profile_default');
+      localStorage.removeItem('gh_custom_categories_v1');
     } catch {}
   }
 
+  function showAccountDisabledGate(email) {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    debouncedAutoSync.cancel();
+    closeMoreSheet();
+    closeAccountSheet();
+    closeFullPage('txnPage');
+    closeFullPage('itemPage');
+    closeFullPage('scanBillPage');
+    $('appShell').classList.add('hidden');
+    $('authGate').classList.add('hidden');
+    $('disabledEmailText').textContent = email ? `Account: ${email}` : '';
+    $('accountDisabledGate').classList.remove('hidden');
+  }
+
+  function hideAccountDisabledGate() {
+    $('accountDisabledGate').classList.add('hidden');
+  }
+
   async function syncCustomerToBackend(profile) {
-    if (!profile || !profile.email) return;
+    if (!profile || !profile.email) return null;
     try {
       const res = await fetch('/api/customers/sync', {
         method: 'POST',
@@ -1174,8 +1263,10 @@
           name: profile.name,
           email: profile.email,
           picture: profile.picture,
+          photo: profile.picture,
           shopName: profile.shopName || '',
           phone: profile.phone || '',
+          address: profile.address || '',
           city: profile.city || '',
           businessType: profile.businessType || '',
           customCategories: loadSavedCustomCategories(),
@@ -1183,15 +1274,26 @@
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.customer && currentUser) {
-        if (Array.isArray(data.customer.customCategories) && data.customer.customCategories.length) {
-          persistCustomCategoriesList([...loadSavedCustomCategories(), ...data.customer.customCategories]);
+      if (res.ok && data.customer) {
+        const custEmail = userEmailKey(data.customer.email);
+        const curEmail = userEmailKey(currentUser?.email || profile.email);
+        if (custEmail !== ADMIN_EMAIL && data.customer.status === 'disabled') {
+          showAccountDisabledGate(data.customer.email);
+          return data.customer;
         }
-        currentUser = mergeUserProfile(data.customer, currentUser);
-        saveSession();
-        renderUserProfile(currentUser);
+        hideAccountDisabledGate();
+        if (currentUser && custEmail === curEmail) {
+          if (Array.isArray(data.customer.customCategories) && data.customer.customCategories.length) {
+            persistCustomCategoriesList([...loadSavedCustomCategories(), ...data.customer.customCategories]);
+          }
+          currentUser = mergeUserProfile(data.customer, currentUser);
+          saveSession();
+          renderUserProfile(currentUser);
+        }
+        return data.customer;
       }
     } catch {}
+    return null;
   }
 
   // --- Silent Refresh & Drive Sync Status ---
@@ -1359,7 +1461,7 @@
       }
       lastSyncAt = Date.now();
       try {
-        localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
+        localStorage.setItem(lastSyncStorageKey(currentUser), String(lastSyncAt));
       } catch {}
       markPendingSync(false);
     },
@@ -1409,6 +1511,7 @@
         email: mergedBp.email || currentUser.email || '',
         shopName: mergedBp.shopName || '',
         phone: mergedBp.phone || '',
+        address: mergedBp.address || '',
         city: mergedBp.city || '',
         businessType: mergedBp.businessType || currentUser.businessType || 'Wholesaler',
         profileUpdatedAt: mergedBp.updatedAt || currentUser.profileUpdatedAt || '',
@@ -1460,7 +1563,7 @@
         driveModifiedTime = remoteMeta.modifiedTime;
         lastSyncAt = Date.now();
         try {
-          localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
+          localStorage.setItem(lastSyncStorageKey(currentUser), String(lastSyncAt));
         } catch {}
         const prevCustomCats = loadSavedCustomCategories();
         state = normalizeState(remoteData);
@@ -1620,8 +1723,14 @@
   function enterAppShell(user) {
     const alreadyOpen = !$('appShell').classList.contains('hidden');
     currentUser = mergeUserProfile(user);
+    try {
+      lastSyncAt = Number(localStorage.getItem(lastSyncStorageKey(currentUser)) || 0);
+    } catch {
+      lastSyncAt = 0;
+    }
     renderUserProfile(currentUser);
     $('authGate').classList.add('hidden');
+    $('accountDisabledGate').classList.add('hidden');
     $('appShell').classList.remove('hidden');
     updateInstallButtons();
     if (!alreadyOpen) {
@@ -1633,6 +1742,9 @@
       pollTimer = setInterval(() => {
         if (document.visibilityState === 'visible') {
           syncFromDriveIfChanged();
+          if (navigator.onLine && currentUser) {
+            syncCustomerToBackend(currentUser);
+          }
         }
       }, 25000);
     }
@@ -1691,7 +1803,7 @@
     );
     lastSyncAt = Date.now();
     try {
-      localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt));
+      localStorage.setItem(lastSyncStorageKey(currentUser), String(lastSyncAt));
     } catch {}
     saveLocalCache(currentUser || profile, state);
     saveSession();
@@ -1720,10 +1832,21 @@
       if (!alreadyInApp) {
         loginText.textContent = 'Google Drive connect ho raha hai...';
       }
-      const profile = mergeUserProfile(await fetchGoogleUserProfile(accessToken));
+      const rawProfile = await fetchGoogleUserProfile(accessToken);
+      if (
+        currentUser &&
+        userEmailKey(currentUser.email) &&
+        userEmailKey(rawProfile.email) !== userEmailKey(currentUser.email)
+      ) {
+        state = { items: [], transactions: [], updatedAt: '' };
+      }
+      const profile = mergeUserProfile(rawProfile, null);
       currentUser = profile;
       saveSession();
-      syncCustomerToBackend(profile);
+      const custRecord = await syncCustomerToBackend(profile);
+      if (custRecord && custRecord.status === 'disabled' && userEmailKey(profile.email) !== ADMIN_EMAIL) {
+        return;
+      }
       await initializeDriveAfterAuth(profile);
 
       showToast(
@@ -2249,6 +2372,7 @@
     $('bpEmail').value = u.email || bp?.email || '';
     $('bpShopName').value = u.shopName || bp?.shopName || '';
     $('bpPhone').value = u.phone || bp?.phone || '';
+    if ($('bpAddress')) $('bpAddress').value = u.address || bp?.address || '';
     $('bpCity').value = u.city || bp?.city || '';
     const savedType = u.businessType || bp?.businessType || 'Wholesaler';
     const typeSelect = $('bpBusinessType');
@@ -2308,7 +2432,7 @@
       adminCustomersData,
       q,
       (c) => c.shopName || c.name || c.email || '',
-      (c) => [c.shopName, c.name, c.email, c.phone, c.city, c.businessType].filter(Boolean).join(' '),
+      (c) => [c.shopName, c.name, c.email, c.phone, c.address, c.city, c.businessType].filter(Boolean).join(' '),
       'asc'
     );
 
@@ -2324,20 +2448,48 @@
         const phoneDigits = cleanPhoneDigits(c.phone);
         const waHref = formatWaLink(c.phone, `Namaste ${c.name || ''}, Godown Hisaab (JPS Studio) ki taraf se sampark!`);
         const lastActiveStr = c.lastActive ? new Date(c.lastActive).toLocaleString() : '—';
+        const isDisabled = c.status === 'disabled';
+        const isSelfAdmin = userEmailKey(c.email) === ADMIN_EMAIL;
+        const avatarUrl = c.photo || c.picture || '';
+        const initial = String(c.name || c.email || 'U').trim().charAt(0).toUpperCase();
+
         return `
-          <article class="admin-card">
+          <article class="admin-card${isDisabled ? ' is-disabled' : ''}">
             <div class="admin-card-head">
-              <div>
-                <div class="admin-card-title">${esc(c.shopName || 'Shop Name Pending')}</div>
-                <div class="admin-card-sub">Owner: <strong>${esc(c.name || '—')}</strong> · ${esc(c.email)}</div>
+              <div class="admin-user-identity">
+                ${
+                  avatarUrl
+                    ? `<img src="${esc(avatarUrl)}" alt="" class="admin-avatar" referrerpolicy="no-referrer" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';" /><div class="admin-avatar-fallback" style="display:none;">${esc(initial)}</div>`
+                    : `<div class="admin-avatar-fallback">${esc(initial)}</div>`
+                }
+                <div style="min-width:0;">
+                  <div class="admin-card-title">${esc(c.shopName || 'Shop Name Pending')}</div>
+                  <div class="admin-card-sub">Owner: <strong>${esc(c.name || '—')}</strong> · ${esc(c.email)}</div>
+                </div>
               </div>
-              <span class="pill pill-neutral">${esc(c.device || 'Web')}</span>
+              <div class="admin-status-wrap">
+                <span class="pill ${isDisabled ? 'pill-danger' : 'pill-in'}">${isDisabled ? 'Disabled' : 'Active'}</span>
+                ${
+                  !isSelfAdmin
+                    ? `<label class="admin-switch" title="${isDisabled ? 'Account Chalu Karein' : 'Account Band Karein'}">
+                        <input type="checkbox" data-toggle-customer-status="${esc(c.email)}" ${!isDisabled ? 'checked' : ''} />
+                        <span class="admin-switch-track"></span>
+                        <span class="admin-switch-label">${isDisabled ? 'Band' : 'Chalu'}</span>
+                      </label>`
+                    : '<span class="pill pill-neutral">Admin</span>'
+                }
+              </div>
             </div>
+            ${
+              c.address
+                ? `<div class="admin-address-line">🏠 <strong>Address:</strong> ${esc(c.address)}</div>`
+                : ''
+            }
             <div class="admin-meta-grid">
               <span>📞 ${esc(c.phone || 'Not provided')}</span>
               <span>📍 ${esc(c.city || '—')}</span>
               <span>🏷️ ${esc(c.businessType || '—')}</span>
-              <span>🕒 ${esc(lastActiveStr)}</span>
+              <span>📱 ${esc(c.device || 'Web')} · 🕒 ${esc(lastActiveStr)}</span>
             </div>
             <div class="admin-card-actions">
               ${
@@ -2438,14 +2590,28 @@
       'Owner Name',
       'Phone',
       'Email',
+      'Full Address',
       'City / State',
       'Business Type',
+      'Status',
       'Device',
       'Joined At',
       'Last Active',
     ];
     const rows = adminCustomersData.map((c) =>
-      [c.shopName, c.name, c.phone, c.email, c.city, c.businessType, c.device, c.joinedAt, c.lastActive]
+      [
+        c.shopName,
+        c.name,
+        c.phone,
+        c.email,
+        c.address || '',
+        c.city,
+        c.businessType,
+        c.status || 'active',
+        c.device,
+        c.joinedAt,
+        c.lastActive,
+      ]
         .map(csvCell)
         .join(',')
     );
@@ -3094,7 +3260,10 @@
               ${tx.note ? `<div class="item-meta">${esc(tx.note)}</div>` : ''}
             </td>
             <td class="actions-col">
-              <button class="icon-btn del" type="button" data-delete-txn="${esc(tx.id)}">${esc(t('colUndo'))}</button>
+              <div class="row-actions">
+                <button class="icon-btn" type="button" data-edit-txn="${esc(tx.id)}" title="Edit Entry">✏️</button>
+                <button class="icon-btn del" type="button" data-delete-txn="${esc(tx.id)}">${esc(t('colUndo'))}</button>
+              </div>
             </td>
           </tr>`;
       })
@@ -3132,7 +3301,10 @@
 
             <div class="m-card-actions">
               <span class="m-card-sub">${esc(tx.note || '—')}</span>
-              <button class="icon-btn del" type="button" data-delete-txn="${esc(tx.id)}">${esc(t('colUndo'))}</button>
+              <div class="m-card-actions-right">
+                <button class="icon-btn" type="button" data-edit-txn="${esc(tx.id)}" title="Edit Entry">✏️</button>
+                <button class="icon-btn del" type="button" data-delete-txn="${esc(tx.id)}">${esc(t('colUndo'))}</button>
+              </div>
             </div>
           </article>`;
       })
@@ -3220,7 +3392,28 @@
     };
   }
 
+  function renderReportBusinessHeader() {
+    const el = $('reportBusinessHeader');
+    if (!el) return;
+    const bp = extractCurrentBusinessProfile(currentUser);
+    if (!bp || (!bp.shopName && !bp.address && !bp.city && !bp.phone)) {
+      el.classList.add('hidden');
+      return;
+    }
+    const addrParts = [bp.address, bp.city].map((s) => String(s || '').trim()).filter(Boolean);
+    const contactParts = [bp.phone ? `📞 ${bp.phone}` : '', bp.businessType || '']
+      .map((s) => String(s || '').trim())
+      .filter(Boolean);
+    el.innerHTML = `
+      <div><strong>🏪 ${esc(bp.shopName || bp.ownerName || 'My Business')}</strong></div>
+      ${addrParts.length ? `<div class="report-biz-sub">📍 ${esc(addrParts.join(', '))}</div>` : ''}
+      ${contactParts.length ? `<div class="report-biz-sub">${esc(contactParts.join(' · '))}</div>` : ''}
+    `;
+    el.classList.remove('hidden');
+  }
+
   function renderReportPage() {
+    renderReportBusinessHeader();
     updateFilterBadgesAndSummary();
 
     if (state.items.length === 0) {
@@ -3673,6 +3866,10 @@
       $('txnUnitLabel').textContent = '';
       $('txnPreviewText').textContent = '—';
       if (looseGroup) looseGroup.classList.add('hidden');
+      if ($('txnPerPcsHint')) {
+        $('txnPerPcsHint').textContent = '';
+        $('txnPerPcsHint').classList.add('hidden');
+      }
       return;
     }
 
@@ -3704,15 +3901,30 @@
     const box = $('txnPreviewBox');
     box.classList.remove('invalid');
 
+    const hintEl = $('txnPerPcsHint');
     if (!item) {
       $('txnPreviewText').textContent = '—';
+      if (hintEl) {
+        hintEl.textContent = '';
+        hintEl.classList.add('hidden');
+      }
       return;
     }
     if ((!mainQty || mainQty <= 0) && loosePcs <= 0) {
       $('txnPreviewText').textContent = formatStockDisplay(item);
+      if (hintEl) {
+        const rate = Number($('txnRate').value || 0);
+        if (isBulkUnit(item.unit) && Number(item.piecesPerUnit) >= 1 && rate > 0) {
+          const perPcs = computePerPcsRate(rate, item.piecesPerUnit);
+          hintEl.textContent = `1 ${normalizeUnit(item.unit)} = ${item.piecesPerUnit} Pcs → Per Pcs Rate: ${fmtMoney(perPcs)}/Pcs`;
+          hintEl.classList.remove('hidden');
+        } else {
+          hintEl.textContent = '';
+          hintEl.classList.add('hidden');
+        }
+      }
       return;
     }
-
     try {
       const sim = recordTransactionInState(
         { items: [item], transactions: [] },
@@ -3727,9 +3939,25 @@
       const rate = Number($('txnRate').value || 0);
       const amtStr = rate > 0 ? ` (${fmtMoney(sim.transaction.total)})` : '';
       $('txnPreviewText').textContent = `${formatStockDisplay(item)} → ${formatStockDisplay(sim.item)}${amtStr}`;
+      if (hintEl) {
+        if (isBulkUnit(item.unit) && Number(item.piecesPerUnit) >= 1 && rate > 0) {
+          const unitLbl = normalizeUnit(item.unit);
+          const perPcs = computePerPcsRate(rate, item.piecesPerUnit);
+          const loosePart = loosePcs > 0 ? ` + ${loosePcs} Pcs × ${fmtMoney(perPcs)}` : '';
+          hintEl.textContent = `1 ${unitLbl} = ${item.piecesPerUnit} Pcs → Per Pcs Rate: ${fmtMoney(perPcs)}/Pcs${loosePart ? ` | ${mainQty} ${unitLbl}${loosePart} = ${fmtMoney(sim.transaction.total)}` : ''}`;
+          hintEl.classList.remove('hidden');
+        } else {
+          hintEl.textContent = '';
+          hintEl.classList.add('hidden');
+        }
+      }
     } catch (err) {
       box.classList.add('invalid');
       $('txnPreviewText').textContent = err.message;
+      if (hintEl) {
+        hintEl.textContent = '';
+        hintEl.classList.add('hidden');
+      }
     }
   }
 
@@ -3778,10 +4006,35 @@
     }
   }
 
+  function updateItemPerPcsRatesHint() {
+    const hintEl = $('itemPerPcsRateHint');
+    if (!hintEl) return;
+    const unit = normalizeUnit($('itemUnit').value);
+    const bulk = isBulkUnit(unit);
+    const pack = Number($('itemPackSize') ? $('itemPackSize').value || 0 : 0);
+    const buy = Number($('itemBuyPrice').value || 0);
+    const sell = Number($('itemSellPrice').value || 0);
+
+    if (!bulk || pack < 1 || (buy <= 0 && sell <= 0)) {
+      hintEl.textContent = '';
+      hintEl.classList.add('hidden');
+      return;
+    }
+
+    const parts = [];
+    if (buy > 0) {
+      parts.push(`Per Pcs Purchase Rate: ${fmtMoney(computePerPcsRate(buy, pack))}/Pcs`);
+    }
+    if (sell > 0) {
+      parts.push(`Per Pcs Selling Rate: ${fmtMoney(computePerPcsRate(sell, pack))}/Pcs`);
+    }
+    hintEl.textContent = `1 ${unit} = ${pack} Pcs → ${parts.join(' · ')}`;
+    hintEl.classList.remove('hidden');
+  }
+
   function updateItemPackFieldsVisibility() {
     const unit = $('itemUnit').value;
     const bulk = isBulkUnit(unit);
-    const isEditing = Boolean($('editItemId').value);
     const packGroup = $('itemPackSizeGroup');
     const packLabel = $('itemPackSizeLabel');
     const looseOpenGroup = $('itemOpeningLooseGroup');
@@ -3801,9 +4054,10 @@
       if (!bulk && $('itemPackSize')) $('itemPackSize').value = '';
     }
     if (looseOpenGroup) {
-      looseOpenGroup.classList.toggle('hidden', !bulk || isEditing);
+      looseOpenGroup.classList.toggle('hidden', !bulk);
       if (!bulk && $('itemOpeningLoosePcs')) $('itemOpeningLoosePcs').value = '';
     }
+    updateItemPerPcsRatesHint();
   }
 
   function openItemPage(item = null) {
@@ -3828,7 +4082,8 @@
           ? 'ਅਪਡੇਟ ਕਰੋ'
           : 'Update Item';
       $('itemName').value = item.name;
-      $('itemUnit').value = normalizeUnit(item.unit || 'Pcs');
+      const normUnit = normalizeUnit(item.unit || 'Pcs');
+      $('itemUnit').value = normUnit;
       syncCategoryInputs(item.category || 'General');
       if ($('itemPackSize')) $('itemPackSize').value = item.piecesPerUnit > 0 ? item.piecesPerUnit : '';
       $('itemMinStock').value = item.minStock > 0 ? item.minStock : '';
@@ -3836,7 +4091,40 @@
       $('itemSellPrice').value = item.sellPrice > 0 ? item.sellPrice : '';
       $('itemLocation').value = item.location || 'Main Godown';
       $('itemSku').value = item.sku || '';
-      $('openingStockGroup').classList.add('hidden');
+      $('openingStockGroup').classList.remove('hidden');
+      if ($('lblItemStockQty')) {
+        $('lblItemStockQty').textContent =
+          currentLang === 'english'
+            ? `Current Stock Quantity (${normUnit})`
+            : currentLang === 'hindi'
+            ? `मौजूदा स्टॉक मात्रा (${normUnit})`
+            : currentLang === 'punjabi'
+            ? `ਮੌਜੂਦਾ ਸਟਾਕ ਮਾਤਰਾ (${normUnit})`
+            : `Current Stock Quantity (${normUnit})`;
+      }
+      $('itemOpeningStock').value =
+        isBulkUnit(normUnit) && Number(item.piecesPerUnit) >= 1
+          ? Math.floor(
+              Math.max(
+                0,
+                Math.round(Number(item.stock || 0) * Number(item.piecesPerUnit) + Number(item.looseStock || 0))
+              ) / Number(item.piecesPerUnit)
+            )
+          : Number.isFinite(Number(item.stock))
+          ? Number(item.stock)
+          : 0;
+      if ($('itemOpeningLoosePcs')) {
+        if (isBulkUnit(normUnit) && Number(item.piecesPerUnit) >= 1) {
+          const rem =
+            Math.max(
+              0,
+              Math.round(Number(item.stock || 0) * Number(item.piecesPerUnit) + Number(item.looseStock || 0))
+            ) % Number(item.piecesPerUnit);
+          $('itemOpeningLoosePcs').value = rem > 0 ? rem : '';
+        } else {
+          $('itemOpeningLoosePcs').value = Number(item.looseStock || 0) > 0 ? Math.round(Number(item.looseStock)) : '';
+        }
+      }
     } else {
       $('editItemId').value = '';
       $('itemModalTitle').textContent = t('btnNewItem');
@@ -3858,6 +4146,16 @@
       $('itemSellPrice').value = '';
       $('itemLocation').value = 'Main Godown';
       $('openingStockGroup').classList.remove('hidden');
+      if ($('lblItemStockQty')) {
+        $('lblItemStockQty').textContent =
+          currentLang === 'english'
+            ? 'Opening Stock'
+            : currentLang === 'hindi'
+            ? 'शुरुआती स्टॉक'
+            : currentLang === 'punjabi'
+            ? 'ਸ਼ੁਰੂਆਤੀ ਸਟਾਕ'
+            : 'Shuruati Stock (Opening)';
+      }
     }
     updateItemPackFieldsVisibility();
     openFullPage('itemPage');
@@ -3915,9 +4213,47 @@
     return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
+  function resolveScanRowPackSize(row) {
+    const rowPack = Number(row?.piecesPerUnit || 0);
+    if (Number.isFinite(rowPack) && rowPack >= 1) return Math.round(rowPack);
+    const matched = state.items.find(
+      (it) => it.name.trim().toLowerCase() === String(row?.itemName || '').trim().toLowerCase()
+    );
+    return matched && Number(matched.piecesPerUnit) >= 1 ? Math.round(Number(matched.piecesPerUnit)) : 0;
+  }
+
+  function computeScanRowTotal(row) {
+    const qty = Number(row?.quantity || 0);
+    const unit = normalizeUnit(row?.unit || 'Pcs');
+    const loose = isBulkUnit(unit) ? Math.max(0, Math.round(Number(row?.loosePcs || 0))) : 0;
+    const rate = Number(row?.purchaseRate || 0);
+    const pack = isBulkUnit(unit) ? resolveScanRowPackSize(row) : 0;
+    return computeBulkAndLooseTotal(qty, loose, rate, pack);
+  }
+
   function buildScanCalcPillInfo(row) {
     const qty = Number(row?.quantity || 0);
+    const unit = normalizeUnit(row?.unit || 'Pcs');
+    const bulk = isBulkUnit(unit);
+    const loose = bulk ? Math.max(0, Math.round(Number(row?.loosePcs || 0))) : 0;
+    const pack = bulk ? resolveScanRowPackSize(row) : 0;
     const rate = Number(row?.purchaseRate || 0);
+
+    if (bulk && loose > 0 && rate > 0) {
+      if (pack >= 1) {
+        const perPcs = computePerPcsRate(rate, pack);
+        const total = computeScanRowTotal(row);
+        return {
+          cls: 'scan-calc-pill gst',
+          text: `1 ${unit} = ${pack} Pcs (Per Pcs: ${fmtScanCurrency(perPcs)}) · ${fmtNum(qty)} ${unit} + ${loose} Pcs = ${fmtScanCurrency(total)}`,
+        };
+      }
+      return {
+        cls: 'scan-calc-pill',
+        text: `${fmtNum(qty)} ${unit} + ${loose} Pcs (1 ${unit} Pcs/pack set karein for loose rate)`,
+      };
+    }
+
     if (!row?.manualEdited) {
       if (row?.calcMode === 'pre_tax_plus_gst' && Number(row?.preTaxRate || 0) > 0) {
         const taxPct = Number(row?.totalTaxPercent || 0);
@@ -3942,10 +4278,18 @@
         };
       }
     }
-    if (qty > 0 && rate > 0) {
+    if ((qty > 0 || loose > 0) && rate > 0) {
+      const total = computeScanRowTotal(row);
+      if (bulk && pack >= 1) {
+        const perPcs = computePerPcsRate(rate, pack);
+        return {
+          cls: 'scan-calc-pill',
+          text: `Per Pcs: ${fmtScanCurrency(perPcs)} · Line Total: ${fmtScanCurrency(total)}`,
+        };
+      }
       return {
         cls: 'scan-calc-pill',
-        text: `Line Total: ${fmtNum(qty)} × ${fmtScanCurrency(rate)} = ${fmtScanCurrency(qty * rate)}`,
+        text: `Line Total: ${fmtNum(qty)} × ${fmtScanCurrency(rate)} = ${fmtScanCurrency(total)}`,
       };
     }
     return { cls: 'scan-calc-pill hidden', text: '' };
@@ -3966,8 +4310,8 @@
     const appTotal =
       Math.round(
         scanDraftRows
-          .filter((r) => r.selected && Number(r.quantity) > 0)
-          .reduce((sum, r) => sum + Number(r.quantity || 0) * Number(r.purchaseRate || 0), 0) * 100
+          .filter((r) => r.selected && (Number(r.quantity) > 0 || Number(r.loosePcs) > 0))
+          .reduce((sum, r) => sum + computeScanRowTotal(r), 0) * 100
       ) / 100;
 
     appTotalEl.textContent = fmtScanCurrency(appTotal);
@@ -4046,6 +4390,7 @@
                     ? `<div class="loose-pcs-wrap scan-loose-wrap">
                         <span class="loose-plus-sign">+</span>
                         <input type="number" step="1" min="0" data-scan-field="loosePcs" value="${esc(row.loosePcs || '')}" placeholder="Pcs" />
+                        <input type="number" step="1" min="1" data-scan-field="piecesPerUnit" value="${esc(row.piecesPerUnit || matched?.piecesPerUnit || '')}" placeholder="1 ${esc(rowUnit)}=Pcs" title="1 ${esc(rowUnit)} mein Pcs" style="max-width:74px;" />
                       </div>`
                     : ''
                 }
@@ -4151,9 +4496,11 @@
         );
 
         if (!targetItem) {
+          const rowPack = isBulkUnit(row.unit) ? resolveScanRowPackSize(row) : 0;
           const added = addItemToState(workingState, {
             name: cleanName,
             unit: normalizeUnit(row.unit || 'Pcs'),
+            piecesPerUnit: rowPack,
             category: resolvedCat,
             openingStock: 0,
             buyPrice: rate,
@@ -4162,6 +4509,13 @@
           workingState = added.state;
           targetItem = added.item;
           createdCount += 1;
+        } else if (isBulkUnit(targetItem.unit) && (!targetItem.piecesPerUnit || targetItem.piecesPerUnit < 1)) {
+          const rowPack = resolveScanRowPackSize(row);
+          if (rowPack >= 1) {
+            const upd = updateItemInState(workingState, targetItem.id, { piecesPerUnit: rowPack });
+            workingState = upd.state;
+            targetItem = upd.item;
+          }
         }
 
         const txnRes = recordTransactionInState(workingState, {
@@ -4190,6 +4544,102 @@
     } catch (err) {
       showToast(err.message || 'Stock add karne mein error aaya.', true);
     }
+  }
+
+  function updateEditTxnPreview() {
+    const txnId = $('editTxnId') ? $('editTxnId').value : '';
+    const txn = state.transactions.find((t) => t.id === txnId);
+    const item = txn ? state.items.find((it) => it.id === txn.itemId) : null;
+    const previewBox = $('editTxnPreviewBox');
+    const previewText = $('editTxnPreviewText');
+    const perPcsHint = $('editTxnPerPcsHint');
+    if (!txn || !item || !previewBox || !previewText) return;
+
+    previewBox.classList.remove('invalid');
+    const mainQty = Number($('editTxnQty').value || 0);
+    const loosePcs =
+      isBulkUnit(item.unit) && $('editTxnLooseQty')
+        ? Math.max(0, Math.round(Number($('editTxnLooseQty').value || 0)))
+        : 0;
+    const rate = $('editTxnRate').value === '' ? 0 : Number($('editTxnRate').value);
+
+    try {
+      const sim = editTransactionInState(state, txn.id, {
+        qty: mainQty,
+        loosePcs,
+        rate,
+        date: $('editTxnDate').value,
+        party: $('editTxnParty').value,
+        note: $('editTxnNote').value,
+      });
+      previewText.textContent = `${fmtMoney(sim.transaction.total)} · Stock: ${formatStockDisplay(sim.item)}`;
+      if (perPcsHint) {
+        if (isBulkUnit(item.unit) && Number(item.piecesPerUnit) >= 1 && rate > 0) {
+          const unitLbl = normalizeUnit(item.unit);
+          const perPcs = computePerPcsRate(rate, item.piecesPerUnit);
+          perPcsHint.textContent = `1 ${unitLbl} = ${item.piecesPerUnit} Pcs → Per Pcs Rate: ${fmtMoney(perPcs)}/Pcs`;
+          perPcsHint.classList.remove('hidden');
+        } else {
+          perPcsHint.textContent = '';
+          perPcsHint.classList.add('hidden');
+        }
+      }
+    } catch (err) {
+      previewBox.classList.add('invalid');
+      previewText.textContent = err.message;
+      if (perPcsHint) {
+        perPcsHint.textContent = '';
+        perPcsHint.classList.add('hidden');
+      }
+    }
+  }
+
+  function openEditTxnModal(txnId) {
+    const txn = state.transactions.find((t) => t.id === txnId);
+    if (!txn) return;
+    const item = state.items.find((it) => it.id === txn.itemId);
+    if (!item) {
+      showToast('Is entry ka item godown mein nahi mila.', true);
+      return;
+    }
+
+    $('editTxnId').value = txn.id;
+    $('editTxnError').classList.add('hidden');
+    const unitLbl = normalizeUnit(item.unit || txn.unit || 'Pcs');
+    const bulk = isBulkUnit(unitLbl);
+    const typeText =
+      txn.reason === 'ADJUSTMENT'
+        ? '⚙️ Manual Stock Adjustment'
+        : txn.type === 'IN'
+        ? '➕ Maal Aaya (Stock In)'
+        : '➖ Maal Bika (Stock Out)';
+
+    $('editTxnItemBanner').innerHTML = `
+      <strong>${esc(txn.itemName)}</strong>
+      <span>${esc(typeText)} · Current Stock: ${esc(formatStockDisplay(item))}</span>
+    `;
+    $('editTxnUnitLabel').textContent = `(${unitLbl}${bulk ? ' + Loose Pcs' : ''})`;
+    $('editTxnLooseGroup').classList.toggle('hidden', !bulk);
+
+    const pack = bulk ? Math.max(0, Number(item.piecesPerUnit || 0)) : 0;
+    let initMain = txn.mainQty !== undefined ? Number(txn.mainQty) : Number(txn.qty || 0);
+    let initLoose = txn.loosePcs !== undefined ? Math.round(Number(txn.loosePcs || 0)) : 0;
+    if (txn.mainQty === undefined && bulk && pack >= 1) {
+      const totalPcs = Math.max(0, Math.round(Number(txn.qty || 0) * pack));
+      initMain = Math.floor(totalPcs / pack);
+      initLoose = totalPcs % pack;
+    }
+
+    $('editTxnQty').value = initMain > 0 || initLoose === 0 ? initMain : '';
+    $('editTxnLooseQty').value = initLoose > 0 ? initLoose : '';
+    $('editTxnRate').value = Number(txn.rate || 0) > 0 ? Number(txn.rate) : '';
+    $('editTxnDate').value = txn.date || todayStr();
+    $('editTxnParty').value = txn.party || '';
+    $('editTxnNote').value = txn.note || '';
+
+    updateEditTxnPreview();
+    openModal('editTxnModal');
+    setTimeout(() => $('editTxnQty').focus(), 40);
   }
 
   function askConfirm(title, message, onOk) {
@@ -4456,6 +4906,10 @@
     $('btnLogout').addEventListener('click', async () => {
       const tokenToRevoke = accessToken;
       clearStoredSession();
+      adminCustomersData = [];
+      adminTicketsData = [];
+      scanDraftRows = [];
+      state = normalizeState(EMPTY_STATE);
       if (offlineAuthEnabled) {
         await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
       }
@@ -4471,6 +4925,25 @@
       }
       showToast('Logout ho gaya.');
     });
+
+    if ($('btnDisabledLogout')) {
+      $('btnDisabledLogout').addEventListener('click', () => $('btnLogout').click());
+    }
+    if ($('btnDisabledRecheck')) {
+      $('btnDisabledRecheck').addEventListener('click', async () => {
+        if (!currentUser) return;
+        const result = await syncCustomerToBackend(currentUser);
+        if (result && result.status === 'disabled') {
+          showToast('Account abhi bhi Admin dwara band hai.', true);
+        } else if (result && result.status === 'active') {
+          hideAccountDisabledGate();
+          await completeGoogleLogin(currentUser);
+          showToast('✓ Aapka account wapas chalu ho gaya hai!');
+        } else {
+          showToast('Status check nahi ho paya, internet check karein.', true);
+        }
+      });
+    }
 
     $('btnInstallApp').addEventListener('click', triggerInstallPrompt);
     $('btnAuthInstall').addEventListener('click', triggerInstallPrompt);
@@ -4488,6 +4961,7 @@
       const ownerName = $('bpOwnerName').value.trim();
       const shopName = $('bpShopName').value.trim();
       const phone = $('bpPhone').value.trim();
+      const address = $('bpAddress') ? $('bpAddress').value.trim() : '';
       const city = $('bpCity').value.trim();
       const businessType = $('bpBusinessType').value || 'Wholesaler';
       const email = currentUser?.email || $('bpEmail').value.trim();
@@ -4497,6 +4971,7 @@
         email,
         shopName,
         phone,
+        address,
         city,
         businessType,
         updatedAt: savedAt,
@@ -4508,6 +4983,7 @@
         email,
         shopName,
         phone,
+        address,
         city,
         businessType,
         profileUpdatedAt: savedAt,
@@ -4586,6 +5062,43 @@
     });
     $('adminCustomerSearch').addEventListener('input', renderAdminCustomersList);
     $('btnExportCustomersExcel').addEventListener('click', exportCustomersExcel);
+    $('adminCustomersList').addEventListener('change', async (e) => {
+      const toggle = e.target.closest('[data-toggle-customer-status]');
+      if (!toggle) return;
+      const email = toggle.dataset.toggleCustomerStatus;
+      const nextStatus = toggle.checked ? 'active' : 'disabled';
+      toggle.disabled = true;
+      try {
+        const headers = {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        };
+        const res = await fetch(`/api/admin/customers/${encodeURIComponent(email)}/status`, {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          toggle.checked = !toggle.checked;
+          showToast(data.error || 'Status update fail hua.', true);
+          return;
+        }
+        const localCust = adminCustomersData.find((c) => c.email === email);
+        if (localCust) localCust.status = data.customer?.status || nextStatus;
+        renderAdminCustomersList();
+        showToast(
+          nextStatus === 'disabled'
+            ? `🚫 ${email} ka account band (Disabled) kar diya gaya.`
+            : `✓ ${email} ka account wapas chalu (Active) kar diya gaya.`
+        );
+      } catch {
+        toggle.checked = !toggle.checked;
+        showToast('Network error: status update nahi ho paya.', true);
+      } finally {
+        toggle.disabled = false;
+      }
+    });
     $('adminTicketsList').addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-toggle-ticket]');
       if (!btn) return;
@@ -4690,9 +5203,9 @@
       const field = e.target.dataset.scanField;
       if (!field || !scanDraftRows[idx]) return;
       if (field === 'selected') scanDraftRows[idx].selected = e.target.checked;
-      else if (field === 'quantity' || field === 'purchaseRate' || field === 'loosePcs') {
+      else if (field === 'quantity' || field === 'purchaseRate' || field === 'loosePcs' || field === 'piecesPerUnit') {
         scanDraftRows[idx][field] = e.target.value;
-        if (field !== 'loosePcs') scanDraftRows[idx].manualEdited = true;
+        if (field !== 'loosePcs' && field !== 'piecesPerUnit') scanDraftRows[idx].manualEdited = true;
       } else {
         scanDraftRows[idx][field] = e.target.value;
       }
@@ -4999,6 +5512,12 @@
         return;
       }
 
+      const editTxnBtn = e.target.closest('[data-edit-txn]');
+      if (editTxnBtn) {
+        openEditTxnModal(editTxnBtn.dataset.editTxn);
+        return;
+      }
+
       const delTxnBtn = e.target.closest('[data-delete-txn]');
       if (delTxnBtn) {
         const txn = state.transactions.find((t) => t.id === delTxnBtn.dataset.deleteTxn);
@@ -5103,7 +5622,43 @@
       }
     });
 
+    if ($('editTxnQty')) $('editTxnQty').addEventListener('input', updateEditTxnPreview);
+    if ($('editTxnLooseQty')) $('editTxnLooseQty').addEventListener('input', updateEditTxnPreview);
+    if ($('editTxnRate')) $('editTxnRate').addEventListener('input', updateEditTxnPreview);
+    if ($('editTxnForm')) {
+      $('editTxnForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        $('editTxnError').classList.add('hidden');
+        try {
+          const txnId = $('editTxnId').value;
+          const existing = state.transactions.find((t) => t.id === txnId);
+          const item = existing ? state.items.find((it) => it.id === existing.itemId) : null;
+          const loosePcs =
+            item && isBulkUnit(item.unit) && $('editTxnLooseQty')
+              ? Math.max(0, Math.round(Number($('editTxnLooseQty').value || 0)))
+              : 0;
+          const res = editTransactionInState(state, txnId, {
+            qty: Number($('editTxnQty').value || 0),
+            loosePcs,
+            rate: $('editTxnRate').value === '' ? 0 : Number($('editTxnRate').value),
+            date: $('editTxnDate').value,
+            party: $('editTxnParty').value.trim(),
+            note: $('editTxnNote').value.trim(),
+          });
+          closeModal('editTxnModal');
+          commitStateMutation(res.state);
+          showToast('✓ Ledger entry update ho gayi aur current stock recalculate ho gaya!');
+        } catch (err) {
+          $('editTxnError').textContent = err.message;
+          $('editTxnError').classList.remove('hidden');
+        }
+      });
+    }
+
     $('itemUnit').addEventListener('change', updateItemPackFieldsVisibility);
+    if ($('itemPackSize')) $('itemPackSize').addEventListener('input', updateItemPerPcsRatesHint);
+    $('itemBuyPrice').addEventListener('input', updateItemPerPcsRatesHint);
+    $('itemSellPrice').addEventListener('input', updateItemPerPcsRatesHint);
 
     // Item page submit
     $('itemForm').addEventListener('submit', (e) => {
@@ -5136,7 +5691,14 @@
         location: $('itemLocation').value.trim() || 'Main Godown',
         sku: $('itemSku').value.trim(),
       };
-      if (!editId) {
+      if (editId) {
+        if (openRaw !== '') {
+          payload.currentStock = Number(openRaw);
+        }
+        if (isBulkUnit(unit)) {
+          payload.currentLoosePcs = openLooseRaw === '' ? 0 : Number(openLooseRaw);
+        }
+      } else {
         payload.openingStock = openRaw === '' ? 0 : Number(openRaw);
         payload.openingLoosePcs = isBulkUnit(unit) && openLooseRaw !== '' ? Number(openLooseRaw) : 0;
       }
@@ -5145,7 +5707,11 @@
         if (editId) {
           const res = updateItemInState(state, editId, payload);
           commitStateMutation(res.state);
-          showToast(`✓ "${payload.name}" update ho gaya!`);
+          showToast(
+            res.adjustmentTransaction
+              ? `✓ "${payload.name}" update hua aur Stock Adjustment ledger mein save hua!`
+              : `✓ "${payload.name}" update ho gaya!`
+          );
         } else {
           const res = addItemToState(state, payload);
           commitStateMutation(res.state);

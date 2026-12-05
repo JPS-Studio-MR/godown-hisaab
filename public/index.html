@@ -65,6 +65,22 @@
     </div>
   </div>
 
+  <!-- ACCOUNT DISABLED BLOCK SCREEN -->
+  <div class="auth-gate hidden" id="accountDisabledGate" role="alertdialog" aria-modal="true" aria-labelledby="disabledTitle">
+    <div class="auth-card" style="text-align:center;">
+      <div style="font-size:2.6rem; margin-bottom:10px;">🚫</div>
+      <h1 class="auth-title" id="disabledTitle" style="color:var(--danger); margin-bottom:8px;">Account Band Hai</h1>
+      <p style="margin:0 0 10px; font-size:0.95rem; font-weight:700; color:var(--text);">
+        Aapka account Admin dwara band kiya gaya hai
+      </p>
+      <p class="field-hint" id="disabledEmailText" style="margin:0 0 18px;"></p>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" id="btnDisabledRecheck">🔄 Status Check Karein</button>
+        <button type="button" class="btn btn-ghost" id="btnDisabledLogout">Logout</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MAIN APP SHELL -->
   <div class="app-shell hidden" id="appShell">
     <!-- Minimal 1-Line Top Header -->
@@ -344,7 +360,7 @@
                   <th class="num" data-i18n="colRateTotal">Rate &amp; Total</th>
                   <th class="num" data-i18n="colBalance">Stock Balance</th>
                   <th data-i18n="colPartyNote">Party / Note</th>
-                  <th class="actions-col" data-i18n="colUndo">Undo</th>
+                  <th class="actions-col" data-i18n="colActions">Actions</th>
                 </tr>
               </thead>
               <tbody id="ledgerTableBody"></tbody>
@@ -366,6 +382,8 @@
           <div class="page-title-bar">
             <h2 class="page-title" data-i18n="pageReportTitle">In vs Out Report</h2>
           </div>
+
+          <div class="report-biz-header hidden" id="reportBusinessHeader"></div>
 
           <div class="unified-search-bar">
             <div class="search-input-wrap">
@@ -490,6 +508,7 @@
           <div class="form-group">
             <label for="txnRate">Rate per Unit (₹)</label>
             <input type="number" id="txnRate" step="any" min="0" placeholder="0" />
+            <div class="field-hint per-pcs-rate-hint hidden" id="txnPerPcsHint"></div>
           </div>
         </div>
 
@@ -577,7 +596,7 @@
 
         <div class="form-row">
           <div class="form-group" id="openingStockGroup">
-            <label for="itemOpeningStock" data-i18n="lblOpeningStock">Opening Stock</label>
+            <label for="itemOpeningStock" id="lblItemStockQty" data-i18n="lblOpeningStock">Opening Stock</label>
             <div class="qty-loose-row">
               <input type="number" id="itemOpeningStock" step="any" min="0" placeholder="0" />
               <div class="loose-pcs-wrap hidden" id="itemOpeningLooseGroup">
@@ -603,6 +622,7 @@
             <input type="number" id="itemSellPrice" step="any" min="0" placeholder="0" />
           </div>
         </div>
+        <div class="per-pcs-rate-hint hidden" id="itemPerPcsRateHint"></div>
 
         <div class="form-row">
           <div class="form-group">
@@ -1018,12 +1038,12 @@
 
   <!-- MODAL: MY BUSINESS PROFILE -->
   <div class="modal-backdrop hidden" id="businessProfileModal" role="dialog" aria-modal="true" aria-labelledby="bpModalTitle">
-    <div class="modal">
+    <div class="modal modal-flex-shell">
       <div class="modal-header">
         <h2 id="bpModalTitle">🏪 Complete Your Business Profile</h2>
         <button class="modal-close" data-close="businessProfileModal" type="button" aria-label="Close">✕</button>
       </div>
-      <form id="businessProfileForm">
+      <form id="businessProfileForm" class="modal-form-flex">
         <div class="modal-body">
           <p class="field-hint" style="margin-top:0; margin-bottom:14px;">
             Apni dukaan ya godown ki details save karein taaki reports aur support mein aapka sahi naam dikhe.
@@ -1048,6 +1068,10 @@
               <input type="tel" id="bpPhone" placeholder="e.g. 9876543210" required />
             </div>
           </div>
+          <div class="form-group">
+            <label for="bpAddress">Full Address (Shop / Godown Address)</label>
+            <textarea id="bpAddress" rows="2" placeholder="e.g. Shop No. 12, Anaj Mandi Road, Near Bus Stand"></textarea>
+          </div>
           <div class="form-row">
             <div class="form-group">
               <label for="bpCity">City / State</label>
@@ -1068,6 +1092,68 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-ghost" data-close="businessProfileModal">Later</button>
           <button type="submit" class="btn btn-primary" id="btnSaveBusinessProfile">Save Business Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT LEDGER TRANSACTION -->
+  <div class="modal-backdrop hidden" id="editTxnModal" role="dialog" aria-modal="true" aria-labelledby="editTxnModalTitle">
+    <div class="modal modal-flex-shell">
+      <div class="modal-header">
+        <h2 id="editTxnModalTitle">✏️ Edit Ledger Entry</h2>
+        <button class="modal-close" data-close="editTxnModal" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="editTxnForm" class="modal-form-flex">
+        <div class="modal-body">
+          <input type="hidden" id="editTxnId" />
+          <div class="edit-txn-banner" id="editTxnItemBanner"></div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editTxnQty">Quantity * <span id="editTxnUnitLabel"></span></label>
+              <div class="qty-loose-row">
+                <input type="number" id="editTxnQty" step="any" min="0" placeholder="0" />
+                <div class="loose-pcs-wrap hidden" id="editTxnLooseGroup">
+                  <span class="loose-plus-sign">+</span>
+                  <input type="number" id="editTxnLooseQty" step="1" min="0" placeholder="Pcs" />
+                  <span class="loose-pcs-tag">Pcs</span>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="editTxnRate">Rate per Unit (₹)</label>
+              <input type="number" id="editTxnRate" step="any" min="0" placeholder="0" />
+            </div>
+          </div>
+          <div class="per-pcs-rate-hint hidden" id="editTxnPerPcsHint"></div>
+
+          <div class="stock-preview-box" id="editTxnPreviewBox">
+            <span>New Total &amp; Stock:</span>
+            <strong id="editTxnPreviewText">—</strong>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="editTxnDate">Date</label>
+              <input type="date" id="editTxnDate" required />
+            </div>
+            <div class="form-group">
+              <label for="editTxnParty">Party / Customer / Supplier</label>
+              <input type="text" id="editTxnParty" placeholder="Party name" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="editTxnNote">Note / Bill No.</label>
+            <input type="text" id="editTxnNote" placeholder="Optional note" />
+          </div>
+
+          <div class="form-error hidden" id="editTxnError"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close="editTxnModal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveEditTxn">Save Changes</button>
         </div>
       </form>
     </div>

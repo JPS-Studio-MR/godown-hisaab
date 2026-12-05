@@ -974,3 +974,258 @@ test('Unit mapping (CASE -> Case), loose Pcs stock tracking, customCategories sy
   const dl = await DriveSync.downloadAppDataFile('tok', 'f1', fakeDriveFetch);
   assert.deepEqual(dl.customCategories, ['Tobacco Item', 'Dairy']);
 });
+
+test('FirestoreCustomersStore, customer address/photo sync, and Admin Active/Disabled status toggle work cleanly', async () => {
+  const { FirestoreCustomersStore } = require('../lib/customers-store');
+  const os = require('node:os');
+  const fs = require('node:fs');
+  const path = require('node:path');
+
+  // Fake Firestore collection/doc simulator
+  const collections = new Map();
+  const fakeDb = {
+    collection(name) {
+      if (!collections.has(name)) collections.set(name, new Map());
+      const store = collections.get(name);
+      return {
+        doc(id) {
+          return {
+            async get() {
+              const data = store.get(id);
+              return { exists: Boolean(data), data: () => data };
+            },
+            async set(val) {
+              store.set(id, { ...val });
+            },
+          };
+        },
+        async get() {
+          return {
+            docs: Array.from(store.values()).map((d) => ({ data: () => ({ ...d }) })),
+          };
+        },
+      };
+    },
+  };
+
+  const fsStore = new FirestoreCustomersStore(fakeDb, {
+    projectId: 'demo-proj',
+    adminEmail: 'pawansaini0064@gmail.com',
+  });
+  await fsStore.upsertCustomer({
+    name: 'Suresh',
+    email: 'suresh@example.com',
+    photo: 'https://img.example.com/s.jpg',
+    shopName: 'Suresh Traders',
+    address: 'Plot 12, Vishwakarma Industrial Area',
+    city: 'Jaipur',
+  });
+  const disabledRec = await fsStore.setCustomerStatus('suresh@example.com', 'disabled');
+  assert.equal(disabledRec.status, 'disabled');
+  const resynced = await fsStore.upsertCustomer({
+    email: 'suresh@example.com',
+    device: 'Android',
+  });
+  assert.equal(resynced.status, 'disabled');
+  assert.equal(resynced.address, 'Plot 12, Vishwakarma Industrial Area');
+  assert.equal(resynced.photo, 'https://img.example.com/s.jpg');
+
+  await assert.rejects(
+    () => fsStore.setCustomerStatus('pawansaini0064@gmail.com', 'disabled'),
+    /Admin khud ka account/
+  );
+
+  // HTTP API verification with JsonCustomersStore via startTestServer
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'godown-status-'));
+  const fakeFetch = async (url, options = {}) => {
+    if (url === 'https://www.googleapis.com/oauth2/v3/userinfo') {
+      const auth = options.headers?.Authorization || '';
+      if (auth === 'Bearer owner_token') {
+        return new Response(JSON.stringify({ email: 'pawansaini0064@gmail.com' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ email: 'other@example.com' }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const ctx = await startTestServer({ dataDir: tmpDir, fetchFn: fakeFetch });
+  try {
+    await fetch(`${ctx.baseUrl}/api/customers/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Admin Owner',
+        email: 'pawansaini0064@gmail.com',
+        shopName: 'Owner HQ',
+      }),
+    });
+    const syncRes = await fetch(`${ctx.baseUrl}/api/customers/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Mahesh',
+        email: 'mahesh@kirana.in',
+        photo: 'https://img.example.com/m.png',
+        shopName: 'Mahesh Store',
+        phone: '9988776655',
+        address: 'Main Bazaar Road, Near Clock Tower',
+        city: 'Sikar',
+        businessType: 'Retailer',
+      }),
+    });
+    const syncJson = await syncRes.json();
+    assert.equal(syncJson.customer.status, 'active');
+    assert.equal(syncJson.customer.address, 'Main Bazaar Road, Near Clock Tower');
+
+    // Non-admin cannot toggle status
+    const unauthPatch = await fetch(`${ctx.baseUrl}/api/admin/customers/mahesh@kirana.in/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer other_tok' },
+      body: JSON.stringify({ status: 'disabled' }),
+    });
+    assert.equal(unauthPatch.status, 403);
+
+    // Owner cannot disable own admin account
+    const selfDisable = await fetch(`${ctx.baseUrl}/api/admin/customers/pawansaini0064@gmail.com/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner_token' },
+      body: JSON.stringify({ status: 'disabled' }),
+    });
+    assert.equal(selfDisable.status, 400);
+
+    // Owner disables mahesh@kirana.in
+    const disableRes = await fetch(`${ctx.baseUrl}/api/admin/customers/mahesh@kirana.in/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner_token' },
+      body: JSON.stringify({ status: 'disabled' }),
+    });
+    assert.equal(disableRes.status, 200);
+    const disableJson = await disableRes.json();
+    assert.equal(disableJson.customer.status, 'disabled');
+
+    // Subsequent login sync still reports disabled until re-enabled
+    const recheck = await fetch(`${ctx.baseUrl}/api/customers/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'mahesh@kirana.in' }),
+    });
+    const recheckJson = await recheck.json();
+    assert.equal(recheckJson.customer.status, 'disabled');
+
+    // Re-enable works
+    const enableRes = await fetch(`${ctx.baseUrl}/api/admin/customers/mahesh@kirana.in/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner_token' },
+      body: JSON.stringify({ status: 'active' }),
+    });
+    assert.equal(enableRes.status, 200);
+    const enableJson = await enableRes.json();
+    assert.equal(enableJson.customer.status, 'active');
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Per-Pcs rate calculation, Edit Item direct stock adjustment, and Ledger entry edit recalculate balances accurately', async () => {
+  // 1. Per-Pcs rates & Bulk+Loose total
+  assert.equal(InventoryCore.computePerPcsRate(196, 16), 12.25);
+  assert.equal(InventoryCore.computePerPcsRate(200, 16), 12.5);
+  assert.equal(InventoryCore.computeBulkAndLooseTotal(2, 5, 196, 16), 453.25);
+
+  let s = InventoryCore.normalizeState({ items: [], transactions: [] });
+  const created = InventoryCore.addItemToState(s, {
+    name: 'Soap Carton',
+    unit: 'Box',
+    piecesPerUnit: 16,
+    openingStock: 5,
+    buyPrice: 196,
+    sellPrice: 200,
+  });
+  s = created.state;
+  const itemId = created.item.id;
+
+  // 2. Stock Out 2 Box + 5 Pcs uses per-pcs selling rate (400 + 62.5 = 462.5)
+  const sale = InventoryCore.recordTransactionInState(s, {
+    itemId,
+    type: 'OUT',
+    qty: 2,
+    loosePcs: 5,
+    rate: 200,
+    date: '2026-12-01',
+    party: 'Sharma Store',
+  });
+  s = sale.state;
+  assert.equal(sale.transaction.total, 462.5);
+  // 5 Box = 80 Pcs; out 37 Pcs => 43 Pcs = 2 Box, 11 Pcs
+  assert.equal(InventoryCore.formatStockDisplay(sale.item), '2 Box, 11 Pcs');
+
+  // 3. Edit Ledger Entry: change qty from 2 Box + 5 Pcs to 1 Box + 4 Pcs (20 Pcs) & party name
+  const editedTxn = InventoryCore.editTransactionInState(s, sale.transaction.id, {
+    qty: 1,
+    loosePcs: 4,
+    rate: 200,
+    party: 'Verma Mart',
+  });
+  s = editedTxn.state;
+  assert.equal(editedTxn.transaction.total, 250);
+  assert.equal(editedTxn.transaction.party, 'Verma Mart');
+  // 80 Pcs - 20 Pcs = 60 Pcs = 3 Box, 12 Pcs
+  assert.equal(InventoryCore.formatStockDisplay(editedTxn.item), '3 Box, 12 Pcs');
+  assert.equal(editedTxn.transaction.beforeStock, 5);
+  assert.equal(editedTxn.transaction.afterStock, 3.75);
+
+  // Oversell guard on ledger edit
+  assert.throws(
+    () =>
+      InventoryCore.editTransactionInState(s, sale.transaction.id, {
+        qty: 10,
+        loosePcs: 0,
+        rate: 200,
+      }),
+    /Stock 0 se kam nahi ho sakta/
+  );
+
+  // 4. Edit Item direct Current Stock Quantity records "Stock Adjustment (Manual Edit)"
+  const adjusted = InventoryCore.updateItemInState(s, itemId, {
+    name: 'Soap Carton',
+    unit: 'Box',
+    piecesPerUnit: 16,
+    currentStock: 4,
+    currentLoosePcs: 2,
+    buyPrice: 196,
+    sellPrice: 200,
+  });
+  s = adjusted.state;
+  assert.ok(adjusted.adjustmentTransaction);
+  assert.equal(adjusted.adjustmentTransaction.reason, 'ADJUSTMENT');
+  assert.match(adjusted.adjustmentTransaction.note, /Stock Adjustment \(Manual Edit\)/);
+  assert.equal(InventoryCore.formatStockDisplay(adjusted.item), '4 Box, 2 Pcs');
+});
+
+test('UI templates and per-Gmail storage isolation include required fields without default fallback', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+
+  assert.ok(html.includes('id="bpAddress"'));
+  assert.ok(html.includes('class="modal-form-flex"'));
+  assert.ok(html.includes('id="accountDisabledGate"'));
+  assert.ok(html.includes('id="editTxnModal"'));
+  assert.ok(html.includes('id="itemPerPcsRateHint"'));
+  assert.ok(html.includes('id="txnPerPcsHint"'));
+  assert.ok(css.includes('90dvh'));
+  assert.ok(css.includes('.admin-switch'));
+  assert.ok(appJs.includes("BIZ_PROFILE_PREFIX = 'godown_profile_'"));
+  assert.ok(appJs.includes("STOCK_CACHE_PREFIX = 'godown_stock_'"));
+  assert.ok(appJs.includes("LEDGER_CACHE_PREFIX = 'godown_ledger_'"));
+  assert.ok(!appJs.includes("'default'"));
+  assert.ok(!appJs.includes('`default`'));
+
+  const mergedProfile = DriveSync.mergeBusinessProfiles(
+    { shopName: 'Alpha', address: 'MG Road', updatedAt: '2026-12-05T10:00:00Z' },
+    { shopName: 'Old', address: '', updatedAt: '2026-12-04T10:00:00Z' }
+  );
+  assert.equal(mergedProfile.address, 'MG Road');
+});

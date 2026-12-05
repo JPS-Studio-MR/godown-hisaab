@@ -3,6 +3,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const {
+  initFirestoreFromEnv,
+  JsonCustomersStore,
+  FirestoreCustomersStore,
+} = require('./lib/customers-store');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -449,6 +454,29 @@ function createServer(options = {}) {
   const ticketsFile = path.join(dataDir, 'support_tickets.json');
   const verifiedAdminTokens = new Map();
 
+  let customersStore;
+  if (options.customersStore) {
+    customersStore = options.customersStore;
+  } else {
+    const rawFirebaseSa =
+      options.firebaseServiceAccount !== undefined
+        ? options.firebaseServiceAccount
+        : !options.dataDir
+        ? process.env.FIREBASE_SERVICE_ACCOUNT
+        : '';
+    if (rawFirebaseSa && String(rawFirebaseSa).trim()) {
+      const { db, projectId } = initFirestoreFromEnv(rawFirebaseSa);
+      customersStore = new FirestoreCustomersStore(db, {
+        projectId,
+        adminEmail: ADMIN_EMAIL,
+      });
+    } else {
+      customersStore = new JsonCustomersStore(customersFile, {
+        adminEmail: ADMIN_EMAIL,
+      });
+    }
+  }
+
   function readJsonArray(filePath) {
     try {
       if (!fs.existsSync(filePath)) return [];
@@ -593,6 +621,7 @@ function createServer(options = {}) {
           googleConfigured: Boolean(googleClientId),
           offlineAuthEnabled: Boolean(googleClientId && googleClientSecret),
           aiScanEnabled: Boolean(geminiApiKey),
+          customersStorage: customersStore.storageType || 'local',
         });
       }
 
@@ -961,51 +990,7 @@ function createServer(options = {}) {
 
       if (pathname === '/api/customers/sync' && method === 'POST') {
         const body = await collectJsonBody(req, 256 * 1024);
-        const email = String(body.email || '').trim().toLowerCase();
-        if (!email) {
-          return sendJson(res, 400, { error: 'Customer email zaroori hai.' });
-        }
-
-        const list = readJsonArray(customersFile);
-        const idx = list.findIndex((c) => String(c.email || '').toLowerCase() === email);
-        const existing = idx !== -1 ? list[idx] : {};
-        const now = new Date().toISOString();
-
-        const pickStr = (incoming, prev = '') => {
-          if (incoming === undefined || incoming === null) return String(prev || '');
-          const s = String(incoming).trim();
-          return s || String(prev || '');
-        };
-
-        const mergedCategories = Array.from(
-          new Set(
-            [
-              ...(Array.isArray(existing.customCategories) ? existing.customCategories : []),
-              ...(Array.isArray(body.customCategories) ? body.customCategories : []),
-            ]
-              .map((c) => String(c || '').trim())
-              .filter(Boolean)
-          )
-        );
-
-        const record = {
-          email,
-          name: pickStr(body.name, existing.name || 'User').slice(0, 80),
-          picture: pickStr(body.picture, existing.picture).slice(0, 500),
-          shopName: pickStr(body.shopName, existing.shopName).slice(0, 100),
-          phone: pickStr(body.phone, existing.phone).slice(0, 30),
-          city: pickStr(body.city, existing.city).slice(0, 80),
-          businessType: pickStr(body.businessType, existing.businessType).slice(0, 60),
-          customCategories: mergedCategories,
-          device: pickStr(body.device, existing.device || 'Web').slice(0, 40),
-          joinedAt: existing.joinedAt || now,
-          lastActive: now,
-        };
-
-        if (idx !== -1) list[idx] = record;
-        else list.unshift(record);
-
-        writeJsonArray(customersFile, list);
+        const record = await customersStore.upsertCustomer(body);
         forwardToWebhook({ event: 'customer_sync', customer: record });
         return sendJson(res, 200, { ok: true, customer: record });
       }
@@ -1041,10 +1026,23 @@ function createServer(options = {}) {
         if (!auth.ok) {
           return sendJson(res, 403, { error: 'Sirf owner admin ke liye access hai.' });
         }
-        const customers = readJsonArray(customersFile).sort(
-          (a, b) => new Date(b.lastActive || 0) - new Date(a.lastActive || 0)
-        );
-        return sendJson(res, 200, { customers });
+        const customers = await customersStore.listCustomers();
+        return sendJson(res, 200, {
+          customers,
+          storage: customersStore.storageType || 'local',
+        });
+      }
+
+      const custStatusMatch = /^\/api\/admin\/customers\/([^/]+)\/status$/.exec(pathname);
+      if (custStatusMatch && method === 'PATCH') {
+        const auth = await verifyAdminRequest(req);
+        if (!auth.ok) {
+          return sendJson(res, 403, { error: 'Sirf owner admin ke liye access hai.' });
+        }
+        const email = decodeURIComponent(custStatusMatch[1]);
+        const body = await collectJsonBody(req, 16 * 1024);
+        const customer = await customersStore.setCustomerStatus(email, body.status);
+        return sendJson(res, 200, { ok: true, customer });
       }
 
       if (pathname === '/api/admin/support-tickets' && method === 'GET') {
