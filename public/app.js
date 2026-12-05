@@ -1226,9 +1226,17 @@
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(USER_PROFILE_KEY);
+      localStorage.removeItem('gh_active_user');
+      localStorage.removeItem('gh_google_token');
       localStorage.removeItem('gh_business_profile_v1_default');
       localStorage.removeItem('godown_profile_default');
       localStorage.removeItem('gh_custom_categories_v1');
+    } catch {}
+    try {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(USER_PROFILE_KEY);
+      sessionStorage.removeItem('gh_active_user');
+      sessionStorage.removeItem('gh_google_token');
     } catch {}
   }
 
@@ -1705,8 +1713,12 @@
     hasRefreshToken = false;
     driveFileId = '';
     driveModifiedTime = '';
+    adminCustomersData = [];
+    adminTicketsData = [];
+    scanDraftRows = [];
     state = { items: [], transactions: [], updatedAt: '' };
 
+    $('accountDisabledGate').classList.add('hidden');
     $('appShell').classList.add('hidden');
     $('authGate').classList.remove('hidden');
     $('authConfigNotice').classList.toggle('hidden', Boolean(googleClientId));
@@ -2835,6 +2847,33 @@
     ).padStart(2, '0')}`;
   }
 
+  function formatShortDayMonth(dateObj = new Date()) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const dd = String(dateObj.getDate()).padStart(2, '0');
+    const mm = months[dateObj.getMonth()] || '';
+    return `${dd} ${mm}`;
+  }
+
+  function renderReportQuickDates() {
+    const bar = $('reportQuickDates');
+    if (!bar) return;
+    const activePreset = reportFilters.datePreset === 'this_week' ? '7days' : reportFilters.datePreset;
+    const shortToday = formatShortDayMonth();
+    const labels = {
+      today: activePreset === 'today' ? `${t('periodToday')} · ${shortToday}` : t('periodToday'),
+      '7days': currentLang === 'english' || currentLang === 'hinglish' ? '7 Days' : t('period7Days'),
+      this_month: t('periodMonth'),
+      all: t('periodAll'),
+    };
+    bar.querySelectorAll('[data-report-date]').forEach((btn) => {
+      const key = btn.dataset.reportDate;
+      const isActive = key === activePreset;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
+      if (labels[key]) btn.textContent = labels[key];
+    });
+  }
+
   function getPresetDateBounds(preset, mode = 'ledger') {
     const now = new Date();
     const today = todayStr();
@@ -2959,6 +2998,8 @@
       rParts.push(
         reportFilters.datePreset === 'custom'
           ? `${reportFilters.fromDate || '...'} – ${reportFilters.toDate || '...'}`
+          : reportFilters.datePreset === 'today'
+          ? `${t('lblToday')} · ${formatShortDayMonth()}`
           : getPresetDateBounds(reportFilters.datePreset, 'report').label
       );
       if (reportFilters.category !== 'ALL') rParts.push(reportFilters.category);
@@ -2967,6 +3008,7 @@
       }
       reportChip.textContent = `${t('lblShowing')} ${rParts.join(' · ')}`;
     }
+    renderReportQuickDates();
   }
 
   function populateFilters() {
@@ -4903,27 +4945,28 @@
       if (e.target === $('moreSheet')) closeMoreSheet();
     });
 
-    $('btnLogout').addEventListener('click', async () => {
+    $('btnLogout').addEventListener('click', () => {
       const tokenToRevoke = accessToken;
+      const shouldLogoutServer = offlineAuthEnabled;
       clearStoredSession();
-      adminCustomersData = [];
-      adminTicketsData = [];
-      scanDraftRows = [];
-      state = normalizeState(EMPTY_STATE);
-      if (offlineAuthEnabled) {
-        await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-      }
+      closeAccountSheet();
+      closeMoreSheet();
       showAuthGate();
-      if (
-        !offlineAuthEnabled &&
-        tokenToRevoke &&
-        window.google?.accounts?.oauth2
-      ) {
+      showToast('Logout ho gaya.');
+
+      try {
+        if (window.google?.accounts?.id?.disableAutoSelect) {
+          window.google.accounts.id.disableAutoSelect();
+        }
+      } catch {}
+      if (!shouldLogoutServer && tokenToRevoke && window.google?.accounts?.oauth2) {
         try {
           window.google.accounts.oauth2.revoke(tokenToRevoke, () => {});
         } catch {}
       }
-      showToast('Logout ho gaya.');
+      if (shouldLogoutServer) {
+        fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      }
     });
 
     if ($('btnDisabledLogout')) {
@@ -5405,6 +5448,16 @@
       });
     }
     $('btnReportFilterOpen').addEventListener('click', () => openUnifiedFilterSheet('report'));
+    if ($('reportQuickDates')) {
+      $('reportQuickDates').addEventListener('click', (e) => {
+        const pill = e.target.closest('[data-report-date]');
+        if (!pill) return;
+        reportFilters.datePreset = pill.dataset.reportDate || 'today';
+        reportFilters.fromDate = '';
+        reportFilters.toDate = '';
+        renderReportPage();
+      });
+    }
 
     // Unified Filter Bottom Sheet controls
     $('btnCloseUnifiedFilter').addEventListener('click', closeUnifiedFilterSheet);

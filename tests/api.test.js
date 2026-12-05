@@ -1208,6 +1208,7 @@ test('UI templates and per-Gmail storage isolation include required fields witho
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../public/styles.css'), 'utf8');
   const appJs = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+  const swJs = fs.readFileSync(path.join(__dirname, '../public/sw.js'), 'utf8');
 
   assert.ok(html.includes('id="bpAddress"'));
   assert.ok(html.includes('class="modal-form-flex"'));
@@ -1215,11 +1216,21 @@ test('UI templates and per-Gmail storage isolation include required fields witho
   assert.ok(html.includes('id="editTxnModal"'));
   assert.ok(html.includes('id="itemPerPcsRateHint"'));
   assert.ok(html.includes('id="txnPerPcsHint"'));
+  assert.ok(html.includes('id="reportQuickDates"'));
+  assert.ok(html.includes('data-report-date="all"'));
   assert.ok(css.includes('90dvh'));
   assert.ok(css.includes('.admin-switch'));
+  assert.ok(css.includes('#btnLogout'));
+  assert.ok(css.includes('touch-action: manipulation'));
+  assert.ok(css.includes('.report-date-pill.active'));
   assert.ok(appJs.includes("BIZ_PROFILE_PREFIX = 'godown_profile_'"));
   assert.ok(appJs.includes("STOCK_CACHE_PREFIX = 'godown_stock_'"));
   assert.ok(appJs.includes("LEDGER_CACHE_PREFIX = 'godown_ledger_'"));
+  assert.ok(appJs.includes("'gh_active_user'"));
+  assert.ok(appJs.includes("'gh_google_token'"));
+  assert.ok(appJs.includes('disableAutoSelect'));
+  assert.ok(appJs.includes('renderReportQuickDates'));
+  assert.ok(swJs.includes("'godown-hisaab-v21'"));
   assert.ok(!appJs.includes("'default'"));
   assert.ok(!appJs.includes('`default`'));
 
